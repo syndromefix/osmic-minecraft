@@ -1,0 +1,127 @@
+# Запуск для игроков (production): пошагово
+
+> Честно о готовности: код проекта ещё проходит первое тестирование, игровых серверов (Фаза 5+) пока нет, автоматических тестов мало,
+> нагрузочное тестирование не проводилось. Используйте этот документ для закрытого теста и подготовки к запуску.
+> Прежде чем открывать сайт всем, пройдите чек-лист в разделе 12.
+
+## 1. Что нужно
+- Сервер (VPS) на Linux, Ubuntu 22.04/24.04. Минимум для начала: 2 vCPU, 4 ГБ RAM, 40 ГБ диска.
+- Домен (например `osmic.example`), A-запись на IP сервера.
+- Почтовый SMTP-сервис (для кодов подтверждения): любой почтовый сервис или свой SMTP. Нужны хост, порт (587), логин, пароль, адрес отправителя на вашем домене.
+- Защита от DDoS на стороне провайдера/CDN (приложение само полноценной DDoS-защиты не обеспечивает).
+
+## 2. Подготовка сервера (по SSH)
+```bash
+sudo apt update && sudo apt -y upgrade
+curl -fsSL https://get.docker.com | sudo sh            # установка Docker и docker compose
+sudo usermod -aG docker $USER                           # затем выйдите и зайдите по SSH заново
+sudo ufw allow OpenSSH && sudo ufw allow 80/tcp && sudo ufw allow 443/tcp
+sudo ufw enable
+```
+Порты 5432 (база), 6379 (Redis), 8080 (backend), 3000 (сайт) в проекте привязаны к `127.0.0.1`: снаружи недоступны. Не открывайте их в файрволе.
+Позже для Minecraft понадобится порт 25565 (Фаза 5).
+
+## 3. Загрузка проекта
+```bash
+sudo mkdir -p /opt/osmic && sudo chown $USER /opt/osmic
+# с вашего компьютера (PowerShell): scp -r C:\osmic\* user@IP_СЕРВЕРА:/opt/osmic/
+cd /opt/osmic
+```
+Не копируйте на сервер файл `.env` со своего компьютера: на сервере создайте свой (шаг 4).
+
+## 4. Секреты и настройки (.env)
+```bash
+cp .env.example .env
+# сгенерировать случайные значения:
+openssl rand -hex 32    # используйте для OSMIC_PEPPER, OSMIC_SERVER_API_KEY, PAYMENT_WEBHOOK_SECRET, POSTGRES_PASSWORD (по отдельному значению на каждое)
+nano .env
+```
+Что заполнить:
+| Переменная | Значение |
+|---|---|
+| `POSTGRES_PASSWORD` | длинный случайный пароль |
+| `OSMIC_PEPPER` | случайная строка 32+ символов. **Не менять после запуска**: иначе не подойдут выданные коды подтверждения |
+| `OSMIC_SERVER_API_KEY` | случайная строка 32+ символов, нужна игровым серверам |
+| `OSMIC_INITIAL_ORBIT` | сколько ORBIT выдавать при подтверждении почты (обычно 0) |
+| `OSMIC_REACTION_MIN_AGE_HOURS` | **24** (защита лайков от накрутки; в dev стоит 0) |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASSWORD`, `MAIL_FROM` | данные вашего SMTP; `MAIL_AUTH=true`, `MAIL_STARTTLS=true` (порт 587) |
+| `PAYMENT_WEBHOOK_SECRET` | заполняйте при подключении платёжной системы (docs/PAYMENTS.md) |
+Файл `.env` никому не показывайте и не коммитьте в репозиторий.
+
+## 5. HTTPS-сертификат
+Замените `YOUR_DOMAIN` на ваш домен в шаблоне nginx и получите сертификат (порт 80 должен быть свободен, nginx пока не запущен):
+```bash
+sed -i 's/YOUR_DOMAIN/osmic.example/g' infra/nginx.conf
+mkdir -p infra/certs infra/certbot-www
+docker run --rm -p 80:80 -v "$PWD/infra/certs:/etc/letsencrypt" certbot/certbot certonly --standalone \
+  -d osmic.example --email you@example.com --agree-tos --no-eff-email
+```
+Продление (сертификаты живут 90 дней). Добавьте в cron (`crontab -e`) раз в неделю:
+```bash
+0 3 * * 1 cd /opt/osmic && docker run --rm -v "$PWD/infra/certs:/etc/letsencrypt" -v "$PWD/infra/certbot-www:/var/www/certbot" certbot/certbot renew --webroot -w /var/www/certbot --quiet && docker compose -f docker-compose.yml -f docker-compose.prod.yml exec nginx nginx -s reload
+```
+
+## 6. Запуск
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+docker compose ps                                  # все сервисы должны быть Up (healthy)
+docker compose logs backend --tail 50              # в конце: Started OsmicBackendApplication
+curl -s http://127.0.0.1:8080/actuator/health      # {"status":"UP"}
+```
+Откройте `https://ваш-домен`. Миграции базы применяются автоматически при старте backend.
+MailHog в production не запускается (он в профиле dev).
+
+## 7. Первый Главный Админ и начальное наполнение
+1. Зарегистрируйтесь на сайте, подтвердите почту кодом из письма.
+2. Выдайте себе должность Главного Админа (команда в docs/ADMIN.md, раздел 1).
+3. В `/admin` заведите: цены привилегий (Магазин → Привилегии), товары, пакеты, новости, достижения, сезон. Структура форума уже создана миграцией; её можно менять.
+Тестовый SQL `infra/dev-seed-shop.sql` на production **не запускать**.
+
+## 8. Логотип и картинки
+Положите файлы в `website/public/brand/` (docs/BRANDING.md) и пересоберите сайт: `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build website`.
+
+## 9. Резервные копии
+```bash
+./infra/backup.sh                    # копия в backups/ (хранятся 14 последних)
+crontab -e                           # раз в сутки в 04:00:
+0 4 * * * cd /opt/osmic && ./infra/backup.sh >> backups/backup.log 2>&1
+./infra/restore.sh backups/osmic_2026-11-14_0400.dump     # восстановление (спросит подтверждение)
+```
+Копируйте папку `backups/` на другой сервер/хранилище: копия на том же диске не спасёт от потери диска. **Проверьте восстановление на тестовом сервере до запуска.**
+Также сохраните `.env` в безопасном месте отдельно (без `OSMIC_PEPPER` старые коды и подписи не пройдут).
+
+## 10. Обновление
+```bash
+cd /opt/osmic
+./infra/backup.sh                                                       # всегда сначала копия!
+# загрузите новые файлы проекта (не затирая .env, infra/certs и backups)
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+docker compose logs backend --tail 50
+```
+Миграции применяются сами. Откат: `./infra/restore.sh` последней копии и возврат прежних файлов проекта. Не редактируйте уже применённые файлы `V*.sql`, только добавляйте новые.
+
+## 11. Мониторинг и обслуживание
+```bash
+docker compose ps
+docker compose logs -f backend            # логи в реальном времени (Ctrl+C)
+docker stats --no-stream                  # нагрузка CPU/RAM по контейнерам
+df -h                                     # место на диске
+```
+Ограничьте рост логов Docker: создайте `/etc/docker/daemon.json` со строкой `{"log-driver":"json-file","log-opts":{"max-size":"20m","max-file":"5"}}` и перезапустите Docker (`sudo systemctl restart docker`, затем `docker compose ... up -d`).
+Проверка доступности снаружи: настройте любой внешний монитор (UptimeRobot и т. п.) на `https://ваш-домен/api/v1/network/status`.
+
+## 12. Чек-лист перед открытием для всех
+- [ ] Все секреты в `.env` случайные и уникальные; `OSMIC_REACTION_MIN_AGE_HOURS=24`.
+- [ ] Реальная почта отправляет коды (зарегистрируйте тестовый аккаунт с внешней почтой).
+- [ ] HTTPS работает, HTTP перенаправляется на HTTPS.
+- [ ] `https://ваш-домен/api/v1/internal/matches` отвечает 404 (внутренний API закрыт nginx).
+- [ ] Порты 5432, 6379, 8080, 3000 недоступны снаружи (проверка: `nmap` с другого компьютера или онлайн-сканер).
+- [ ] Восстановление из резервной копии проверено.
+- [ ] Включена защита от DDoS (CDN/провайдер).
+- [ ] Главный Админ назначен; роли персонала выданы по минимуму прав.
+- [ ] Каталог магазина, цены привилегий и правила форума заполнены; юридические страницы (оферта, политика обработки данных) подготовлены, если принимаете платежи.
+- [ ] Платёжный провайдер подключён и проверен тестовыми платежами (docs/PAYMENTS.md), иначе пополнение отключено.
+- [ ] Пройдены тесты (сейчас минимальные) и нагрузочная проверка на ожидаемое число игроков.
+
+## 13. Игровые серверы
+Начнутся в Фазе 5 (OSMIC Core, Velocity, Lobby). Они будут обращаться к backend по внутреннему адресу с заголовком `X-Osmic-Server-Key` (docs/INTERNAL_API.md). Порт Minecraft (25565) открывается только на proxy (Velocity), backend-серверы закрываются от прямого доступа.

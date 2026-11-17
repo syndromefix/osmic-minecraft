@@ -1,0 +1,30 @@
+'use client';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { api } from '@/lib/api';
+import { useAccounts } from '@/lib/accounts';
+
+/** Колокольчик со счётчиком непрочитанных. Обновляется раз в 30 с и по событию osmic:notifications. */
+export function NotificationsBell() {
+  const { active } = useAccounts();
+  const token = active?.token;
+  const [unread, setUnread] = useState(0);
+
+  useEffect(() => {
+    if (!token) { setUnread(0); return; }
+    let stop = false;
+    const tick = () => api<{ unread: number }>('/me/notifications/count', { token }).then((d) => { if (!stop) setUnread(d.unread); }).catch(() => {});
+    tick();
+    const id = setInterval(tick, 30000);
+    window.addEventListener('osmic:notifications', tick);
+    return () => { stop = true; clearInterval(id); window.removeEventListener('osmic:notifications', tick); };
+  }, [token]);
+
+  if (!token) return null;
+  return (
+    <Link href="/notifications" aria-label={`Уведомления${unread ? `: ${unread} непрочитанных` : ''}`} className="relative rounded-lg border border-line bg-card p-2 transition hover:bg-card2">
+      <span aria-hidden>🔔</span>
+      {unread > 0 && <span className="absolute -right-1.5 -top-1.5 min-w-[18px] rounded-full bg-accent px-1 text-center text-[10px] font-bold leading-[18px]">{unread > 99 ? '99+' : unread}</span>}
+    </Link>
+  );
+}
