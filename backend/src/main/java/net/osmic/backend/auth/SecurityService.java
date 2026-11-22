@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SecurityService {
     private static final SecureRandom RNG = new SecureRandom();
-    private static final Pattern EMAIL = Pattern.compile("^[^@\\s]{1,64}@[^@\\s]{1,189}\\.[^@\\s]{2,}$");
+    private static final Pattern EMAIL = Pattern.compile(Dtos.EMAIL_REGEX);
     private static final int MAX_ATTEMPTS = 5, CODE_MINUTES = 15;
 
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(12);
