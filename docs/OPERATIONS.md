@@ -35,8 +35,8 @@ docker compose exec postgres psql -U osmic -d osmic -c "UPDATE settings SET valu
 docker compose exec postgres psql -U osmic -d osmic -c "INSERT INTO orbit_packages (code,name,orbit_amount,bonus_orbit,price_minor,currency,sort_order) VALUES ('p100','100 ORBIT',100,0,10000,'RUB',1);"
 ```
 
-## Косметика и плащи
-Типы: `cape`, `pet`, `wings`, `aura`, `hands`, `legs`, `head`, `effect`. Текстуру плаща (PNG 64×32) загружают только через админ-панель: Магазин → Предметы → «PNG плаща 64×32».
+## Косметика
+Типы: `pet`, `wings`, `aura`, `hands`, `legs`, `head`, `effect` (плащи — отдельная система, см. ниже).
 ```powershell
 # добавить предмет в каталог
 docker compose exec postgres psql -U osmic -d osmic -c "INSERT INTO cosmetic_items (code,name,description,type,price_orbit,sort_order) VALUES ('wings_blue','Синие крылья','','wings',300,10);"
@@ -66,7 +66,22 @@ docker compose exec postgres psql -U osmic -d osmic -c "UPDATE sessions SET revo
 # список аккаунтов
 docker compose exec postgres psql -U osmic -d osmic -c "SELECT nickname, email, created_at, status FROM accounts ORDER BY created_at DESC LIMIT 30;"
 ```
-Сброс пароля и смена почты в панели/на сайте пока не реализованы.
+Пароль и почту игрок меняет сам: `/forgot-password` (сброс по коду на почту) и кабинет → Безопасность. Срочная ручная смена почты: `UPDATE accounts SET email='new@example.com' WHERE lower(nickname)=lower('Ник');`
+
+## Разбан/Размут и плащ (цены, включение)
+Удобнее в админ-панели (Магазин → «Разбан и размут», «Плащ»). Вручную:
+```powershell
+# цены (в ORBIT) и включение (1 = продаётся, 0 = выключено)
+docker compose exec postgres psql -U osmic -d osmic -c "UPDATE settings SET value='300' WHERE key='unban_cost';"
+docker compose exec postgres psql -U osmic -d osmic -c "UPDATE settings SET value='100' WHERE key='unmute_cost';"
+docker compose exec postgres psql -U osmic -d osmic -c "UPDATE settings SET value='1' WHERE key IN ('unban_enabled','unmute_enabled');"
+docker compose exec postgres psql -U osmic -d osmic -c "UPDATE settings SET value='0' WHERE key='unmute_enabled';"
+# цена плаща (0 = не продаётся)
+docker compose exec postgres psql -U osmic -d osmic -c "UPDATE settings SET value='500' WHERE key='cape_price';"
+# запретить выкуп всех активных наказаний игрока / вернуть возможность
+docker compose exec postgres psql -U osmic -d osmic -c "UPDATE punishments SET no_buyout=true WHERE revoked_at IS NULL AND account_id=(SELECT id FROM accounts WHERE lower(nickname)=lower('Ник'));"
+docker compose exec postgres psql -U osmic -d osmic -c "UPDATE punishments SET no_buyout=false WHERE revoked_at IS NULL AND account_id=(SELECT id FROM accounts WHERE lower(nickname)=lower('Ник'));"
+```
 
 ## Наказания
 ```powershell
@@ -76,6 +91,18 @@ docker compose exec postgres psql -U osmic -d osmic -c "INSERT INTO punishments 
 docker compose exec postgres psql -U osmic -d osmic -c "UPDATE punishments SET revoked_at=now() WHERE revoked_at IS NULL AND account_id=(SELECT id FROM accounts WHERE lower(nickname)=lower('Ник'));"
 ```
 
+## Плащи игроков
+Плащ — это право (покупается один раз) + загруженный PNG 64×32. Игрок загружает плащ сам в кабинете.
+```powershell
+# выдать игроку право на плащ бесплатно (он сможет загружать плащи)
+docker compose exec postgres psql -U osmic -d osmic -c "INSERT INTO account_capes (account_id, price_paid) SELECT id, 0 FROM accounts WHERE lower(nickname)=lower('Ник') ON CONFLICT DO NOTHING;"
+# убрать у игрока загруженный плащ (право остаётся)
+docker compose exec postgres psql -U osmic -d osmic -c "UPDATE account_capes SET png=NULL WHERE account_id=(SELECT id FROM accounts WHERE lower(nickname)=lower('Ник'));"
+# у кого есть право на плащ
+docker compose exec postgres psql -U osmic -d osmic -c "SELECT a.nickname, c.unlocked_at, c.png IS NOT NULL AS has_cape FROM account_capes c JOIN accounts a ON a.id=c.account_id ORDER BY c.unlocked_at DESC LIMIT 30;"
+```
+Картинки предметов магазина загружаются только через админ-панель (они хранятся как файлы в базе).
+
 ## Достижения, сезоны, гильдии
 ```powershell
 # автоматическое достижение: 10 побед в BedWars (stat_mode '*' = все режимы)
@@ -84,6 +111,12 @@ docker compose exec postgres psql -U osmic -d osmic -c "INSERT INTO achievements
 docker compose exec postgres psql -U osmic -d osmic -c "INSERT INTO account_achievements (account_id,achievement_id) SELECT a.id,x.id FROM accounts a, achievements x WHERE lower(a.nickname)=lower('Ник') AND x.code='bw_10_wins' ON CONFLICT DO NOTHING;"
 # сезон
 docker compose exec postgres psql -U osmic -d osmic -c "INSERT INTO seasons (name,starts_at,ends_at) VALUES ('Сезон 1', now(), now()+interval '90 days');"
+# гильдии создаются в игре (внутренний API, docs/INTERNAL_API.md). Срочно вручную: создать гильдию красного цвета с лидером Ник
+docker compose exec postgres psql -U osmic -d osmic -c "WITH g AS (INSERT INTO guilds (name, tag, color) VALUES ('Red Wolves','RED','#FF5555') RETURNING id) INSERT INTO guild_members (guild_id, account_id, role) SELECT g.id, a.id, 'leader' FROM g, accounts a WHERE lower(a.nickname)=lower('Ник');"
+# цвет гильдии
+docker compose exec postgres psql -U osmic -d osmic -c "UPDATE guilds SET color='#55FF55' WHERE lower(name)=lower('Название');"
+# убрать аватар/баннер гильдии
+docker compose exec postgres psql -U osmic -d osmic -c "UPDATE guilds SET avatar_data=NULL, banner_data=NULL WHERE lower(name)=lower('Название');"
 # гильдия: уровень и опыт (их будут обновлять игровые серверы)
 docker compose exec postgres psql -U osmic -d osmic -c "UPDATE guilds SET level=5, xp=1200 WHERE lower(name)=lower('Название');"
 # удалить гильдию

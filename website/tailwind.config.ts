@@ -13,6 +13,7 @@ const config: Config = {
         accent: '#8B5CF6',
         accent2: '#6D5AE8',
         sky: '#62B6FF',
+        orbit: '#9B87E8',   // цвет сумм ORBIT: приглушённый фиолетовый, близкий к фону
         ink: '#F5F3FA',
         mute: '#A7A1B5',
         ok: '#43C98B',

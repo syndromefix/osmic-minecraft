@@ -14,13 +14,15 @@ public final class ProfileDtos {
 
     public record ViewerDto(boolean isSelf, String friendStatus, int myReaction) {}
 
+    public record GuildBadge(String name, String tag, String color) {}
+
     public record ProfileDto(String nickname, RankDto rank, String statusText,
                              Instant registeredAt, boolean online, String currentMode,
                              int likes, int dislikes, Integer skinVersion,
-                             Integer friendsCount, boolean friendsVisible, ViewerDto viewer) {
+                             Integer friendsCount, boolean friendsVisible, GuildBadge guild, ViewerDto viewer) {
         public ProfileDto withViewer(ViewerDto v) {
             return new ProfileDto(nickname, rank, statusText, registeredAt, online, currentMode,
-                    likes, dislikes, skinVersion, friendsCount, friendsVisible, v);
+                    likes, dislikes, skinVersion, friendsCount, friendsVisible, guild, v);
         }
     }
 

@@ -7,6 +7,7 @@ import { useAccounts } from '@/lib/accounts';
 import { NickName } from '@/components/NickName';
 import { Pagination } from '@/components/Pagination';
 import { fmtDateTime } from '@/components/profile/format';
+import { Chip, ForumHero } from '@/components/forum/ForumHero';
 
 export default function BoardPageView() {
   const { id } = useParams<{ id: string }>();
@@ -23,29 +24,33 @@ export default function BoardPageView() {
   }, [id, page, token, ready]);
 
   if (error) return <div className="panel p-8 text-center">{error.status === 404 ? 'Раздел не найден' : error.message}<div className="mt-3"><Link href="/forum" className="btn btn-ghost">К форуму</Link></div></div>;
-  if (!data) return <div className="panel h-48 animate-pulse" />;
+  if (!data) return <div className="space-y-4"><div className="panel h-36 animate-pulse" /><div className="panel h-64 animate-pulse" /></div>;
 
   return (
-    <div className="space-y-4">
-      <nav className="text-sm text-mute"><Link href="/forum" className="hover:underline">Форум</Link> / {data.name}</nav>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h1 className="text-3xl font-extrabold">{data.name}</h1><p className="text-sm text-mute">{data.description}</p></div>
-        {data.canCreate ? <Link href={`/forum/new?board=${data.id}`} className="btn btn-primary">Создать тему</Link>
-          : !token ? <Link href="/login" className="btn btn-ghost">Войдите, чтобы писать</Link> : <span className="text-xs text-mute">Темы здесь создаёт администрация</span>}
+    <div className="space-y-5">
+      <ForumHero crumbs={[{ label: 'Форум', href: '/forum' }, { label: data.name }]} title={data.name} subtitle={data.description}
+        chips={<Chip>💬 {data.topics.total} тем</Chip>}
+        actions={data.canCreate ? <Link href={`/forum/new?board=${data.id}`} className="btn btn-primary">✏️ Создать тему</Link>
+          : !token ? <Link href="/login" className="btn btn-ghost">Войдите, чтобы писать</Link> : <span className="self-center text-xs text-mute">Темы здесь создаёт администрация</span>} />
+
+      {data.topics.items.length === 0 && <div className="panel p-10 text-center"><p className="text-4xl">🗒️</p><p className="mt-2 font-semibold">Здесь пока нет тем</p><p className="text-sm text-mute">Станьте первым, кто начнёт обсуждение.</p></div>}
+      <div className="space-y-2.5">
+        {data.topics.items.map((t) => (
+          <Link key={t.id} href={`/forum/topic/${t.id}`}
+            className={`group flex items-center gap-4 rounded-2xl border bg-card p-4 transition hover:-translate-y-0.5 hover:border-accent/60 hover:bg-card2 ${t.pinned ? 'border-accent/40' : 'border-line'}`}>
+            <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl ${t.pinned ? 'bg-accent/15 ring-1 ring-accent/30' : 'bg-bg2'}`}>{t.pinned ? '📌' : t.closed ? '🔒' : '💬'}</span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[15px] font-bold transition group-hover:text-accent">
+                {t.pinned && <span className="mr-2 rounded bg-accent/20 px-1.5 py-0.5 align-middle text-[10px] font-bold uppercase text-accent">закреплено</span>}
+                {t.closed && <span className="mr-2 rounded bg-line px-1.5 py-0.5 align-middle text-[10px] font-bold uppercase text-mute">закрыта</span>}{t.title}</p>
+              <p className="mt-0.5 text-xs text-mute">Автор: <NickName nick={t.author} color={t.authorColor} className="font-semibold" /> · {fmtDateTime(t.createdAt)}</p>
+            </div>
+            <div className="hidden w-24 text-center text-xs sm:block"><p className="text-base font-extrabold tabular-nums">{t.replies}</p><p className="text-mute">ответов</p></div>
+            <div className="hidden w-24 text-center text-xs sm:block"><p className="text-base font-extrabold tabular-nums">{t.views}</p><p className="text-mute">просмотров</p></div>
+            <div className="hidden w-40 text-right text-xs text-mute md:block"><p>{fmtDateTime(t.lastPostAt)}</p><p className="truncate">{t.lastAuthor}</p></div>
+          </Link>
+        ))}
       </div>
-      {data.topics.items.length === 0 && <div className="panel p-8 text-center text-mute">В этом разделе пока нет тем.</div>}
-      {data.topics.items.length > 0 && (
-        <div className="panel divide-y divide-line">
-          {data.topics.items.map((t) => (
-            <Link key={t.id} href={`/forum/topic/${t.id}`} className="flex items-center gap-3 p-3 transition hover:bg-card2">
-              <span className="w-6 text-center">{t.pinned ? '📌' : t.closed ? '🔒' : '💬'}</span>
-              <div className="min-w-0 flex-1"><p className="truncate font-semibold">{t.title}</p><p className="text-xs text-mute">Автор: <NickName nick={t.author} color={t.authorColor} /> · {fmtDateTime(t.createdAt)}</p></div>
-              <div className="hidden w-28 text-center text-xs text-mute sm:block"><p><b className="text-ink">{t.replies}</b> ответов</p><p>{t.views} просм.</p></div>
-              <div className="hidden w-40 text-right text-xs text-mute md:block"><p>{fmtDateTime(t.lastPostAt)}</p><p className="truncate">{t.lastAuthor}</p></div>
-            </Link>
-          ))}
-        </div>
-      )}
       <Pagination page={page} total={data.topics.total} size={data.topics.size} onChange={setPage} />
     </div>
   );

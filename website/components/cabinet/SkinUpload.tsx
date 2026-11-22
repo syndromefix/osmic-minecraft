@@ -1,132 +1,142 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { api, ApiError, capeUrl, DEFAULT_SKIN, ShopItem, skinUrl } from '@/lib/api';
+import { api, ApiError, CapeInfo, capeOfUrl, DEFAULT_SKIN, skinUrl } from '@/lib/api';
 import { useAccounts } from '@/lib/accounts';
 import { Skin3D } from '../Skin3D';
 import { Orbit } from '../Orbit';
 
 const MAX = 64 * 1024;
 
-/** Скин в 3D + плащи рядом: плащ покупается один раз, потом меняется бесплатно; любой плащ можно примерить на модели. */
+/** Проверка PNG прямо в браузере: размер файла и габариты (скин 64×64 или 64×32, плащ 64×32). */
+function checkPng(file: File, sizes: [number, number][]): Promise<string | null> {
+  return new Promise((resolve) => {
+    if (file.type !== 'image/png') return resolve('Нужен PNG-файл');
+    if (file.size > MAX) return resolve('Файл больше 64 КБ');
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); resolve(sizes.some(([w, h]) => img.naturalWidth === w && img.naturalHeight === h) ? null : `Размер должен быть ${sizes.map(([w, h]) => `${w}×${h}`).join(' или ')} px`); };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve('Не удалось прочитать картинку'); };
+    img.src = url;
+  });
+}
+
+/**
+ * Скин в 3D и плащ рядом (как на VimeWorld): плащ покупается один раз, после покупки кнопка меняется на
+ * «Загрузить плащ», и плащ можно менять на любой бесконечное число раз. Загруженный плащ сразу виден на 3D-модели.
+ */
 export function SkinUpload() {
   const { active, refresh } = useAccounts();
   const token = active?.token;
-  const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
+  const [skinFile, setSkinFile] = useState<File | null>(null);
+  const [skinPreview, setSkinPreview] = useState<string | null>(null);
+  const [capeFile, setCapeFile] = useState<File | null>(null);
+  const [capePreview, setCapePreview] = useState<string | null>(null);
   const [model, setModel] = useState<'classic' | 'slim'>('classic');
-  const [capes, setCapes] = useState<ShopItem[] | null>(null);
-  const [tryOn, setTryOn] = useState<string | null>(null);   // код плаща, который примеряем
+  const [cape, setCape] = useState<CapeInfo | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const loadCapes = useCallback(async () => {
+  const loadCape = useCallback(async () => {
     if (!token) return;
-    try { setCapes(await api<ShopItem[]>('/shop/items?type=cape', { token })); } catch (e) { setMsg({ ok: false, text: (e as ApiError).message }); }
+    try { setCape(await api<CapeInfo>('/me/cape', { token })); } catch (e) { setMsg({ ok: false, text: (e as ApiError).message }); }
   }, [token]);
-  useEffect(() => { loadCapes(); }, [loadCapes]);
+  useEffect(() => { loadCape(); }, [loadCape]);
 
   useEffect(() => {
-    if (!file) { setPreview(null); return; }
-    const url = URL.createObjectURL(file);
-    setPreview(url);
+    if (!skinFile) { setSkinPreview(null); return; }
+    const url = URL.createObjectURL(skinFile); setSkinPreview(url);
     return () => URL.revokeObjectURL(url);
-  }, [file]);
+  }, [skinFile]);
+  useEffect(() => {
+    if (!capeFile) { setCapePreview(null); return; }
+    const url = URL.createObjectURL(capeFile); setCapePreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [capeFile]);
 
   if (!active) return null;
   const me = active.me;
-  const equipped = capes?.find((c) => c.equipped) ?? null;
-  const shown = tryOn ? capes?.find((c) => c.code === tryOn) ?? null : equipped;
-  const skinSrc = preview ?? (me.skinVersion == null ? DEFAULT_SKIN : skinUrl(me.nickname, me.skinVersion));
-  const skinModel = preview ? model : me.skinModel;
-  const capeSrc = shown && shown.textureVersion != null ? capeUrl(shown.code, shown.textureVersion) : null;
+  const skinSrc = skinPreview ?? (me.skinVersion == null ? DEFAULT_SKIN : skinUrl(me.nickname, me.skinVersion));
+  const skinModel = skinPreview ? model : me.skinModel;
+  const capeSrc = capePreview ?? (cape?.hasCape && cape.version != null ? capeOfUrl(me.nickname, cape.version) : null);
 
-  function pick(f: File | null) {
+  async function pickSkin(f: File | null) {
     setMsg(null);
-    if (f && f.type !== 'image/png') { setMsg({ ok: false, text: 'Нужен PNG-файл' }); return; }
-    if (f && f.size > MAX) { setMsg({ ok: false, text: 'Файл больше 64 КБ' }); return; }
-    setFile(f);
+    if (!f) return;
+    const err = await checkPng(f, [[64, 64], [64, 32]]);
+    if (err) { setMsg({ ok: false, text: err }); return; }
+    setSkinFile(f);
+  }
+  async function pickCape(f: File | null) {
+    setMsg(null);
+    if (!f) return;
+    const err = await checkPng(f, [[64, 32]]);
+    if (err) { setMsg({ ok: false, text: `Плащ: ${err}` }); return; }
+    setCapeFile(f);
   }
 
-  async function upload() {
-    if (!file || busy) return;
-    setBusy('skin'); setMsg(null);
-    try {
-      const form = new FormData();
-      form.append('file', file);
-      form.append('model', model);
-      await api('/me/skin', { method: 'PUT', token, form });
-      setFile(null);
-      await refresh();
-      setMsg({ ok: true, text: 'Скин обновлён' });
-    } catch (e) { setMsg({ ok: false, text: (e as ApiError).message }); } finally { setBusy(null); }
-  }
-
-  async function removeSkin() {
+  async function run(fn: () => Promise<unknown>, ok: string) {
     if (busy) return;
-    setBusy('skin'); setMsg(null);
-    try { await api('/me/skin', { method: 'DELETE', token }); await refresh(); setMsg({ ok: true, text: 'Скин удалён' }); }
-    catch (e) { setMsg({ ok: false, text: (e as ApiError).message }); } finally { setBusy(null); }
+    setBusy(true); setMsg(null);
+    try { await fn(); setMsg({ ok: true, text: ok }); } catch (e) { setMsg({ ok: false, text: (e as ApiError).message }); } finally { setBusy(false); }
   }
-
-  async function capeAction(c: ShopItem, action: 'purchase' | 'equip' | 'unequip') {
-    if (busy) return;                                   // защита от двойного нажатия
-    if (action === 'purchase' && !window.confirm(`Купить плащ «${c.name}» за ${c.price} ORBIT? Покупка единоразовая.`)) return;
-    setBusy(c.code); setMsg(null);
-    try {
-      await api(`/shop/items/${encodeURIComponent(c.code)}/${action}`, { token, method: 'POST', body: {} });
-      await Promise.all([loadCapes(), refresh()]);
-      setTryOn(null);
-      setMsg({ ok: true, text: action === 'purchase' ? 'Плащ куплен' : action === 'equip' ? 'Плащ надет' : 'Плащ снят' });
-    } catch (e) { setMsg({ ok: false, text: (e as ApiError).message }); } finally { setBusy(null); }
-  }
+  const putFile = (path: string, file: File, extra?: Record<string, string>) => {
+    const form = new FormData(); form.append('file', file);
+    if (extra) Object.entries(extra).forEach(([k, v]) => form.append(k, v));
+    return api(path, { method: 'PUT', token, form });
+  };
 
   return (
-    <div className="panel space-y-4 p-6">
+    <div className="panel space-y-5 p-6">
       <h2 className="font-bold">Скин и плащ</h2>
-      <div className="grid gap-5 md:grid-cols-[240px_1fr]">
+      <div className="grid gap-6 md:grid-cols-[240px_1fr]">
         <div className="space-y-2">
-          <Skin3D skinSrc={skinSrc} model={skinModel} capeSrc={capeSrc} width={240} height={320} />
+          <Skin3D skinSrc={skinSrc} model={skinModel} capeSrc={capeSrc} width={240} height={330} />
           <p className="text-center text-xs text-mute">Вращайте мышью, колесо — приближение</p>
         </div>
 
-        <div className="space-y-5">
+        <div className="space-y-6">
+          {/* ---- скин ---- */}
           <div className="space-y-3 text-sm">
-            <h3 className="text-xs uppercase tracking-wide text-mute">Скин</h3>
-            <input type="file" accept="image/png" onChange={(e) => pick(e.target.files?.[0] ?? null)}
-              className="block text-xs text-mute file:mr-3 file:rounded-lg file:border-0 file:bg-card2 file:px-3 file:py-2 file:text-ink" />
-            <select className="input !w-48 !py-1.5" value={model} onChange={(e) => setModel(e.target.value as 'classic' | 'slim')}>
-              <option value="classic">Классическая модель</option>
-              <option value="slim">Тонкие руки (slim)</option>
-            </select>
-            <div className="flex gap-2">
-              <button className="btn btn-primary !py-2" disabled={!file || busy !== null} onClick={upload}>Загрузить</button>
-              {me.skinVersion != null && <button className="btn btn-ghost !py-2" disabled={busy !== null} onClick={removeSkin}>Удалить</button>}
+            <h3 className="text-xs font-bold uppercase tracking-wide text-mute">Скин</h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="btn btn-ghost !py-2 cursor-pointer">Выбрать файл<input type="file" accept="image/png" className="hidden" onChange={(e) => { pickSkin(e.target.files?.[0] ?? null); e.target.value = ''; }} /></label>
+              <select className="input !w-48 !py-2" value={model} onChange={(e) => setModel(e.target.value as 'classic' | 'slim')}>
+                <option value="classic">Классическая модель</option><option value="slim">Тонкие руки (slim)</option>
+              </select>
             </div>
+            {skinFile && <div className="flex gap-2"><button className="btn btn-primary !py-2" disabled={busy} onClick={() => run(async () => { await putFile('/me/skin', skinFile, { model }); setSkinFile(null); await refresh(); }, 'Скин обновлён')}>Сохранить скин</button><button className="btn btn-ghost !py-2" onClick={() => setSkinFile(null)}>Отмена</button></div>}
+            {!skinFile && me.skinVersion != null && <button className="btn btn-ghost !py-2" disabled={busy} onClick={() => run(async () => { await api('/me/skin', { method: 'DELETE', token }); await refresh(); }, 'Скин удалён')}>Удалить скин</button>}
             <p className="text-xs text-mute">Нет скина — стандартный (Стив). PNG 64×64 или 64×32, до 64 КБ.</p>
           </div>
 
-          <div className="space-y-2">
-            <h3 className="text-xs uppercase tracking-wide text-mute">Плащи</h3>
-            {!capes && <div className="h-16 animate-pulse rounded-lg bg-card2" />}
-            {capes && capes.length === 0 && <p className="text-sm text-mute">Плащей пока нет в продаже.</p>}
-            <ul className="space-y-2">
-              {capes?.map((c) => (
-                <li key={c.code} className={`flex flex-wrap items-center gap-2 rounded-lg border p-2 ${tryOn === c.code ? 'border-accent' : 'border-line'}`}>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">{c.name}{c.equipped && <span className="ml-2 text-xs text-ok">надет</span>}</p>
-                    <p className="text-xs text-mute">{c.owned ? 'Куплен' : <Orbit amount={c.price} size={14} />}</p>
-                  </div>
-                  <button className="btn btn-ghost !px-3 !py-1.5 !text-xs" disabled={c.textureVersion == null}
-                    title={c.textureVersion == null ? 'У плаща пока нет текстуры' : undefined}
-                    onClick={() => setTryOn(tryOn === c.code ? null : c.code)}>{tryOn === c.code ? 'Сбросить' : 'Примерить'}</button>
-                  {!c.owned
-                    ? <button className="btn btn-primary !px-3 !py-1.5 !text-xs" disabled={busy !== null || me.orbitBalance < c.price} onClick={() => capeAction(c, 'purchase')}>Купить</button>
-                    : c.equipped
-                      ? <button className="btn btn-ghost !px-3 !py-1.5 !text-xs" disabled={busy !== null} onClick={() => capeAction(c, 'unequip')}>Снять</button>
-                      : <button className="btn btn-primary !px-3 !py-1.5 !text-xs" disabled={busy !== null} onClick={() => capeAction(c, 'equip')}>Надеть</button>}
-                </li>
-              ))}
-            </ul>
+          {/* ---- плащ ---- */}
+          <div className="space-y-3 rounded-2xl border border-line bg-bg2/60 p-4 text-sm">
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-base font-extrabold">Плащ</h3>
+              {cape?.unlocked && <span className="rounded-full bg-ok/15 px-2.5 py-1 text-xs font-semibold text-ok">Куплен навсегда</span>}
+            </div>
+            {!cape && <div className="h-10 animate-pulse rounded-lg bg-card2" />}
+
+            {cape && !cape.unlocked && (<>
+              <p className="text-mute">Плащ покупается один раз и навсегда. После покупки вы сможете загружать и менять плащи на любые бесконечное число раз.</p>
+              {cape.price > 0 ? (
+                <button className="btn btn-primary" disabled={busy || me.orbitBalance < cape.price} title={me.orbitBalance < cape.price ? 'Недостаточно ORBIT' : undefined}
+                  onClick={() => window.confirm(`Купить плащ за ${cape.price} ORBIT? Покупка единоразовая.`) && run(async () => { await api('/me/cape/purchase', { method: 'POST', token, body: {} }); await Promise.all([loadCape(), refresh()]); }, 'Плащ куплен: теперь можно загрузить свой')}>
+                  Купить плащ · <Orbit amount={cape.price} size={14} className="text-white" />
+                </button>
+              ) : <p className="text-xs text-mute">Плащи пока не продаются.</p>}
+            </>)}
+
+            {cape?.unlocked && (<>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="btn btn-primary !py-2 cursor-pointer">Загрузить плащ<input type="file" accept="image/png" className="hidden" disabled={busy} onChange={(e) => { pickCape(e.target.files?.[0] ?? null); e.target.value = ''; }} /></label>
+                {cape.hasCape && !capeFile && <button className="btn btn-ghost !py-2" disabled={busy} onClick={() => run(async () => { await api('/me/cape', { method: 'DELETE', token }); await loadCape(); }, 'Плащ убран')}>Убрать плащ</button>}
+              </div>
+              {capeFile && <div className="flex items-center gap-2"><span className="text-xs text-mute">Так плащ выглядит на модели.</span>
+                <button className="btn btn-primary !py-2" disabled={busy} onClick={() => run(async () => { await putFile('/me/cape', capeFile); setCapeFile(null); await loadCape(); }, 'Плащ сохранён')}>Сохранить плащ</button>
+                <button className="btn btn-ghost !py-2" onClick={() => setCapeFile(null)}>Отмена</button></div>}
+              <p className="text-xs text-mute">Плащ: PNG 64×32 px, до 64 КБ. Меняйте плащ сколько угодно, повторно платить не нужно.</p>
+            </>)}
           </div>
         </div>
       </div>

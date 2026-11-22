@@ -61,6 +61,8 @@ docker run --rm -p 80:80 -v "$PWD/infra/certs:/etc/letsencrypt" certbot/certbot 
 0 3 * * 1 cd /opt/osmic && docker run --rm -v "$PWD/infra/certs:/etc/letsencrypt" -v "$PWD/infra/certbot-www:/var/www/certbot" certbot/certbot renew --webroot -w /var/www/certbot --quiet && docker compose -f docker-compose.yml -f docker-compose.prod.yml exec nginx nginx -s reload
 ```
 
+> Размер загрузок: nginx пропускает тела запросов до 4 МБ (`client_max_body_size 4m` в `infra/nginx.conf`), backend принимает файлы до 3 МБ. Это нужно для картинок форума и баннеров гильдий.
+
 ## 6. Запуск
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build

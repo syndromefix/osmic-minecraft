@@ -5,7 +5,21 @@ import { Suspense, useEffect, useState } from 'react';
 import { api, ApiError, Draft, ForumHome } from '@/lib/api';
 import { useAccounts } from '@/lib/accounts';
 import { Editor } from '@/components/forum/Editor';
+import { ForumHero } from '@/components/forum/ForumHero';
 import { Field } from '@/components/Field';
+
+const TIPS: [string, string][] = [
+  ['[b]жирный[/b]  [i]курсив[/i]  [u]подчёркнутый[/u]', 'Начертание'],
+  ['[color=#ff5555]красный текст[/color]', 'Цвет текста'],
+  ['[size=large]крупный[/size]  [size=24]24 пикселя[/size]', 'Размер (10–40)'],
+  ['[center]по центру[/center]', 'Выравнивание'],
+  ['[spoiler=Заголовок]скрытое[/spoiler]', 'Спойлер: текст, картинки, ссылки, видео'],
+  ['[quote=Ник]цитата[/quote]', 'Цитата'],
+  ['[url=https://…]ссылка[/url]', 'Ссылка'],
+  ['[img]https://…[/img]', 'Картинка (или кнопка 📤)'],
+  ['[video]https://youtu.be/…[/video]', 'Видео YouTube, Rutube, .mp4'],
+  ['[list][*] один [*] два[/list]', 'Список'],
+];
 
 function NewTopic() {
   const router = useRouter();
@@ -47,29 +61,40 @@ function NewTopic() {
 
   const boards = home?.categories.flatMap((c) => c.boards.map((b) => ({ ...b, cat: c.name }))) ?? [];
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <h1 className="text-3xl font-extrabold">Новая тема</h1>
-      {drafts.length > 0 && (
-        <div className="panel p-3 text-sm"><p className="mb-1 font-semibold">Черновики</p>
-          <ul className="space-y-1">{drafts.map((d) => (
-            <li key={d.id} className="flex items-center gap-2"><button className="flex-1 truncate text-left text-sky hover:underline" onClick={() => { setDraftId(d.id); setTitle(d.title); setBody(d.body); setBoardId(d.boardId); }}>{d.title || '(без названия)'}</button>
-              <button className="text-xs text-mute hover:text-err" onClick={async () => { await api(`/forum/drafts/${d.id}`, { token, method: 'DELETE' }); setDrafts(drafts.filter((x) => x.id !== d.id)); if (draftId === d.id) setDraftId(null); }}>удалить</button></li>
-          ))}</ul></div>
-      )}
-      <div className="panel space-y-4 p-5">
-        <Field label="Раздел">
-          <select className="input" value={boardId ?? ''} onChange={(e) => setBoardId(e.target.value ? Number(e.target.value) : null)}>
-            <option value="">— выберите раздел —</option>
-            {boards.map((b) => <option key={b.id} value={b.id}>{b.cat} / {b.name}{b.staffOnly ? ' (только администрация)' : ''}</option>)}
-          </select>
-        </Field>
-        <Field label="Заголовок"><input className="input" maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
-        <Editor value={body} onChange={setBody} rows={10} placeholder="Текст темы" />
-        {msg && <p role="status" className={`text-sm ${msg.ok ? 'text-ok' : 'text-err'}`}>{msg.text}</p>}
-        <div className="flex flex-wrap gap-3">
-          <button className="btn btn-primary" disabled={busy || !boardId || title.trim().length < 3 || !body.trim()} onClick={publish}>{busy ? 'Публикуем…' : 'Опубликовать'}</button>
-          <button className="btn btn-ghost" disabled={busy || (!title.trim() && !body.trim())} onClick={saveDraft}>Сохранить черновик</button>
+    <div className="space-y-5">
+      <ForumHero crumbs={[{ label: 'Форум', href: '/forum' }, { label: 'Новая тема' }]} title="Новая тема" subtitle="Опишите вопрос или идею понятно: хорошее оформление помогает быстрее получить ответ." icon="✏️" />
+      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+        <div className="space-y-4">
+          <div className="grid gap-4 rounded-2xl border border-line bg-card p-5 sm:grid-cols-[260px_1fr]">
+            <Field label="Раздел">
+              <select className="input" value={boardId ?? ''} onChange={(e) => setBoardId(e.target.value ? Number(e.target.value) : null)}>
+                <option value="">— выберите раздел —</option>
+                {boards.map((b) => <option key={b.id} value={b.id}>{b.cat} / {b.name}{b.staffOnly ? ' (только администрация)' : ''}</option>)}
+              </select>
+            </Field>
+            <Field label="Заголовок"><input className="input text-base font-semibold" maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Коротко о главном" /></Field>
+          </div>
+          <Editor value={body} onChange={setBody} rows={14} placeholder="Текст темы. Используйте панель сверху: цвет, размер, спойлеры, картинки, видео…" />
+          {msg && <p role="status" className={`text-sm ${msg.ok ? 'text-ok' : 'text-err'}`}>{msg.text}</p>}
+          <div className="flex flex-wrap gap-3">
+            <button className="btn btn-primary" disabled={busy || !boardId || title.trim().length < 3 || !body.trim()} onClick={publish}>{busy ? 'Публикуем…' : 'Опубликовать тему'}</button>
+            <button className="btn btn-ghost" disabled={busy || (!title.trim() && !body.trim())} onClick={saveDraft}>Сохранить черновик</button>
+          </div>
         </div>
+
+        <aside className="space-y-4">
+          {drafts.length > 0 && (
+            <div className="panel overflow-hidden"><h3 className="border-b border-line bg-card2/60 px-4 py-3 text-sm font-bold">Черновики</h3>
+              <ul className="divide-y divide-line text-sm">{drafts.map((d) => (
+                <li key={d.id} className="flex items-center gap-2 px-4 py-2.5"><button className="flex-1 truncate text-left text-sky hover:underline" onClick={() => { setDraftId(d.id); setTitle(d.title); setBody(d.body); setBoardId(d.boardId); }}>{d.title || '(без названия)'}</button>
+                  <button className="text-xs text-mute hover:text-err" onClick={async () => { await api(`/forum/drafts/${d.id}`, { token, method: 'DELETE' }); setDrafts(drafts.filter((x) => x.id !== d.id)); if (draftId === d.id) setDraftId(null); }}>удалить</button></li>
+              ))}</ul></div>
+          )}
+          <div className="panel overflow-hidden"><h3 className="border-b border-line bg-card2/60 px-4 py-3 text-sm font-bold">Шпаргалка по оформлению</h3>
+            <ul className="divide-y divide-line">{TIPS.map(([code, what]) => (
+              <li key={what} className="px-4 py-2.5"><p className="text-xs text-mute">{what}</p><code className="mt-0.5 block break-all font-mono text-[11px] text-sky">{code}</code></li>
+            ))}</ul></div>
+        </aside>
       </div>
     </div>
   );

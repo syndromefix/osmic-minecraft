@@ -28,3 +28,20 @@ export function RankBadge({ rank, className = '' }: { rank: Rank; className?: st
     </span>
   );
 }
+
+/**
+ * Крупный ранг без рамок и «таблеток»: название закрашено градиентом из трёх цветов ранга, мягкое свечение и цветная черта.
+ * Ранг «Игрок» (без цветов) — спокойный серый.
+ */
+export function RankTitle({ rank, className = '' }: { rank: Rank; className?: string }) {
+  const a = ok(rank.colorFrom), b = ok(rank.colorVia), c = ok(rank.colorTo);
+  if (!a || !b || !c) return <div className={className}><div className="text-4xl font-black leading-none tracking-wide text-mute sm:text-5xl">{rank.name}</div><div className="mt-3 h-1 w-24 rounded bg-line" /></div>;
+  const gradient = `linear-gradient(90deg, ${a}, ${b}, ${c})`;
+  return (
+    <div className={className}>
+      <div className="text-4xl font-black leading-none tracking-wide sm:text-5xl"
+        style={{ backgroundImage: gradient, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', filter: `drop-shadow(0 0 18px ${b}55)` }}>{rank.name}</div>
+      <div className="mt-3 h-1 w-28 rounded" style={{ backgroundImage: gradient }} />
+    </div>
+  );
+}

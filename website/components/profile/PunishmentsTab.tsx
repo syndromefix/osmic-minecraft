@@ -16,7 +16,7 @@ export function PunishmentsTab({ nickname }: { nickname: string }) {
         <div key={i} className="panel p-4 text-sm">
           <div className="flex flex-wrap items-center gap-2">
             <b>{TYPE[p.type]}</b>
-            <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS[p.status].c}`}>{STATUS[p.status].t}</span>
+            <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS[p.status].c}`}>{p.boughtOut ? 'Выкуплено' : STATUS[p.status].t}</span>
             <span className="text-xs text-mute">{p.scope === 'network' ? 'вся сеть' : modeName(p.scope)}</span>
           </div>
           <p className="mt-2">Причина: {p.reason}</p>

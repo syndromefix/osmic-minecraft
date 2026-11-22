@@ -9,9 +9,13 @@ public final class EconomyDtos {
     private EconomyDtos() {}
 
     public record TxDto(long amount, long balanceAfter, String kind, Instant at) {}
-    public record ItemDto(String code, String name, String description, String type, long price, boolean owned, boolean equipped, Integer textureVersion) {}
+    public record ItemDto(String code, String name, String description, String type, long price, boolean owned, boolean equipped, Integer textureVersion,
+                          Integer imageVersion, boolean imageAnimated) {}
     public record PrivilegeItemDto(String code, String name, String description, long price, String colorFrom, String colorVia,
                                    String colorTo, String nickColor, boolean owned, boolean current) {}
+    public record BuyoutDto(long id, String type, String reason, String scope, Instant expiresAt, boolean purchasable, String note) {}
+    public record BuyoutOverview(long unbanCost, boolean unbanEnabled, long unmuteCost, boolean unmuteEnabled, List<BuyoutDto> items) {}
+    public record CapeInfo(long price, boolean unlocked, boolean hasCape, Integer version) {}
     public record PackageDto(String code, String name, long orbitAmount, long bonusOrbit, long priceMinor, String currency) {}
     /** available=false, пока не подключён платёжный провайдер. */
     public record PackagesResponse(boolean available, List<PackageDto> packages) {}

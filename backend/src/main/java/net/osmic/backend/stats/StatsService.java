@@ -252,14 +252,18 @@ public class StatsService {
         if (category != null && !category.isBlank() && !"overall".equals(category)) { checkMode(category); on.append(" AND e.mode=?"); args.add(category); }
         on.append((String) pc[0]);
         args.addAll(Arrays.asList((Object[]) pc[1]));
-        String inner = "SELECT g.name, g.emblem, g.level, (SELECT count(*) FROM guild_members g2 WHERE g2.guild_id=g.id) AS members, "
-                + "COALESCE(SUM(e." + col + "),0) AS v FROM guilds g JOIN guild_members gm ON gm.guild_id=g.id "
+        String inner = "SELECT g.name, g.color, g.emblem, g.level, (SELECT count(*) FROM guild_members g2 WHERE g2.guild_id=g.id) AS members, "
+                + "COALESCE(SUM(e." + col + "),0) AS v, CASE WHEN g.avatar_data IS NULL THEN NULL ELSE g.avatar_version END AS av FROM guilds g JOIN guild_members gm ON gm.guild_id=g.id "
                 + "LEFT JOIN stat_events e ON e.account_id=gm.account_id" + on + " GROUP BY g.id";
         Long total = jdbc.queryForObject("SELECT count(*) FROM guilds", Long.class);
         List<Object> pageArgs = new ArrayList<>(args); pageArgs.add(size); pageArgs.add((long) page * size);
-        List<GuildLeaderRow> items = jdbc.query("SELECT RANK() OVER (ORDER BY v DESC) AS pos, name, emblem, level, members, v FROM (" + inner
+        List<GuildLeaderRow> items = jdbc.query("SELECT RANK() OVER (ORDER BY v DESC) AS pos, name, color, emblem, level, members, v, av FROM (" + inner
                         + ") t ORDER BY pos, lower(name) LIMIT ? OFFSET ?",
-                (rs, i) -> new GuildLeaderRow(rs.getInt(1), rs.getString(2), rs.getString(3), rs.getInt(4), rs.getInt(5), rs.getLong(6)),
+                (rs, i) -> {
+                    int av = rs.getInt(8);
+                    Integer avatar = rs.wasNull() ? null : av;
+                    return new GuildLeaderRow(rs.getInt(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getInt(5), rs.getInt(6), rs.getLong(7), avatar);
+                },
                 pageArgs.toArray());
         return new PageDto<>(items, total == null ? 0 : total, page, size);
     }

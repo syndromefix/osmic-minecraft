@@ -4,6 +4,13 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import net.osmic.backend.auth.Viewers;
 import net.osmic.backend.forum.ForumDtos.*;
+import net.osmic.backend.media.ImageSupport;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.multipart.MultipartFile;
+import java.io.IOException;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -11,9 +18,10 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/forum")
 public class ForumController {
     private final ForumService forum;
+    private final ForumImageService images;
     private final Viewers viewers;
 
-    public ForumController(ForumService forum, Viewers viewers) { this.forum = forum; this.viewers = viewers; }
+    public ForumController(ForumService forum, ForumImageService images, Viewers viewers) { this.forum = forum; this.images = images; this.viewers = viewers; }
 
     @GetMapping
     public ForumHome home() { return forum.home(); }
@@ -93,4 +101,20 @@ public class ForumController {
     @DeleteMapping("/users/{nickname}/block")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void unblock(@PathVariable String nickname, HttpServletRequest req) { forum.unblock(viewers.require(req), nickname); }
+
+    // картинки для сообщений
+    @PostMapping(value = "/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String, String> uploadImage(@RequestParam("file") MultipartFile file, HttpServletRequest req) throws IOException {
+        String id = images.upload(viewers.require(req), file.getBytes());
+        return Map.of("url", "/api/v1/forum/images/" + id);
+    }
+
+    @GetMapping("/images/{id}")
+    public ResponseEntity<byte[]> image(@PathVariable String id) {
+        Object[] img = images.get(id);
+        if (img == null) return ResponseEntity.notFound().build();
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(ImageSupport.mime((String) img[1])))
+                .cacheControl(CacheControl.maxAge(java.time.Duration.ofDays(30)).cachePublic().immutable())
+                .header("X-Content-Type-Options", "nosniff").body((byte[]) img[0]);
+    }
 }

@@ -162,6 +162,16 @@ public class AdminController {
         admin.setCapeTexture(need(req, Perm.SHOP), code, file.getBytes());
     }
 
+    @PutMapping(value = "/admin/shop/items/{code}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void itemImage(@PathVariable String code, @RequestParam("file") MultipartFile file, HttpServletRequest req) throws IOException {
+        admin.setItemImage(need(req, Perm.SHOP), code, file.getBytes());
+    }
+
+    @DeleteMapping("/admin/shop/items/{code}/image")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void clearItemImage(@PathVariable String code, HttpServletRequest req) { admin.clearItemImage(need(req, Perm.SHOP), code); }
+
     @GetMapping("/admin/shop/privileges")
     public List<Map<String, Object>> privileges(HttpServletRequest req) { need(req, Perm.SHOP); return admin.privilegesAdmin(); }
 
@@ -244,7 +254,7 @@ public class AdminController {
         UUID a = need(req, Perm.PUNISH);
         Long hours = lng(b, "durationHours", false);
         punishments.issue(a, admin.byNick(str(b, "nickname", 16, true)), str(b, "type", 8, true), str(b, "reason", 300, true),
-                str(b, "scope", 24, false), hours == null ? null : hours.intValue(), str(b, "note", 500, false));
+                str(b, "scope", 24, false), hours == null ? null : hours.intValue(), str(b, "note", 500, false), bool(b, "noBuyout", false));
     }
 
     @PostMapping("/admin/punishments/{id}/revoke")

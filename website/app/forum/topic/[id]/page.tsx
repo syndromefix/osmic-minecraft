@@ -8,6 +8,7 @@ import { PlayerHead } from '@/components/PlayerHead';
 import { RankBadge, RankNick } from '@/components/NickName';
 import { RichText } from '@/components/RichText';
 import { Editor } from '@/components/forum/Editor';
+import { Chip, ForumHero } from '@/components/forum/ForumHero';
 import { Pagination } from '@/components/Pagination';
 import { fmtDate, fmtDateTime } from '@/components/profile/format';
 
@@ -32,7 +33,7 @@ export default function TopicView() {
   useEffect(() => { if (ready) load(); }, [ready, load]);
 
   useEffect(() => {   // переход по якорю #post-N после загрузки
-    if (data && window.location.hash.startsWith('#post-')) document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ behavior: 'smooth' });
+    if (data && window.location.hash.startsWith('#post-')) document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [data]);
 
   async function act(fn: () => Promise<unknown>, ok?: string) {
@@ -63,75 +64,90 @@ export default function TopicView() {
   }
 
   if (error) return <div className="panel p-8 text-center">{error.status === 404 ? 'Тема не найдена' : error.message}<div className="mt-3"><Link href="/forum" className="btn btn-ghost">К форуму</Link></div></div>;
-  if (!data) return <div className="panel h-48 animate-pulse" />;
+  if (!data) return <div className="space-y-4"><div className="panel h-36 animate-pulse" /><div className="panel h-64 animate-pulse" /></div>;
 
   const mod = data.canModerate;
   return (
-    <div className="space-y-4">
-      <nav className="text-sm text-mute"><Link href="/forum" className="hover:underline">Форум</Link> / <Link href={`/forum/board/${data.boardId}`} className="hover:underline">{data.boardName}</Link></nav>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0"><h1 className="text-2xl font-extrabold">{data.pinned && '📌 '}{data.closed && '🔒 '}{data.title}</h1><p className="text-xs text-mute">{data.views} просмотров · создана {fmtDateTime(data.createdAt)}</p></div>
-        <div className="flex flex-wrap gap-2">
-          {token && <button className="btn btn-ghost !py-1.5 !text-xs" disabled={busy} onClick={() => act(() => api(`/forum/topics/${id}/subscribe`, { token, method: data.subscribed ? 'DELETE' : 'POST', ...(data.subscribed ? {} : { body: {} }) }), data.subscribed ? 'Подписка отменена' : 'Вы подписаны на тему')}>{data.subscribed ? '🔕 Отписаться' : '🔔 Подписаться'}</button>}
+    <div className="space-y-5">
+      <ForumHero crumbs={[{ label: 'Форум', href: '/forum' }, { label: data.boardName, href: `/forum/board/${data.boardId}` }, { label: 'Тема' }]}
+        title={<>{data.pinned && <span title="Закреплена">📌 </span>}{data.closed && <span title="Закрыта">🔒 </span>}{data.title}</>}
+        chips={<><Chip>👁 {data.views} просмотров</Chip><Chip>💬 {Math.max(0, data.posts.total - 1)} ответов</Chip><Chip>🕒 {fmtDateTime(data.createdAt)}</Chip></>}
+        actions={<>
+          {token && <button className="btn btn-ghost !py-2 !text-xs" disabled={busy} onClick={() => act(() => api(`/forum/topics/${id}/subscribe`, { token, method: data.subscribed ? 'DELETE' : 'POST', ...(data.subscribed ? {} : { body: {} }) }), data.subscribed ? 'Подписка отменена' : 'Вы подписаны на тему')}>{data.subscribed ? '🔕 Отписаться' : '🔔 Подписаться'}</button>}
           {mod && <>
-            <button className="btn btn-ghost !py-1.5 !text-xs" disabled={busy} onClick={() => act(() => api(`/forum/topics/${id}/pin`, { token, body: { value: !data.pinned } }))}>{data.pinned ? 'Открепить' : 'Закрепить'}</button>
-            <button className="btn btn-ghost !py-1.5 !text-xs" disabled={busy} onClick={() => act(() => api(`/forum/topics/${id}/close`, { token, body: { value: !data.closed } }))}>{data.closed ? 'Открыть' : 'Закрыть'}</button>
-            <button className="btn btn-ghost !py-1.5 !text-xs" disabled={busy} onClick={modMove}>Перенести</button>
-            <button className="btn btn-ghost !py-1.5 !text-xs text-err" disabled={busy} onClick={() => window.confirm('Удалить тему целиком?') && act(() => api(`/forum/topics/${id}`, { token, method: 'DELETE' }).then(() => { window.location.href = `/forum/board/${data.boardId}`; }))}>Удалить тему</button>
+            <button className="btn btn-ghost !py-2 !text-xs" disabled={busy} onClick={() => act(() => api(`/forum/topics/${id}/pin`, { token, body: { value: !data.pinned } }))}>{data.pinned ? 'Открепить' : 'Закрепить'}</button>
+            <button className="btn btn-ghost !py-2 !text-xs" disabled={busy} onClick={() => act(() => api(`/forum/topics/${id}/close`, { token, body: { value: !data.closed } }))}>{data.closed ? 'Открыть' : 'Закрыть'}</button>
+            <button className="btn btn-ghost !py-2 !text-xs" disabled={busy} onClick={modMove}>Перенести</button>
+            <button className="btn btn-ghost !py-2 !text-xs text-err" disabled={busy} onClick={() => window.confirm('Удалить тему целиком?') && act(() => api(`/forum/topics/${id}`, { token, method: 'DELETE' }).then(() => { window.location.href = `/forum/board/${data.boardId}`; }))}>Удалить тему</button>
           </>}
-        </div>
-      </div>
-      {msg && <p role="status" className={`rounded-lg border px-3 py-2 text-sm ${msg.ok ? 'border-ok/40 bg-ok/10 text-ok' : 'border-err/40 bg-err/10 text-err'}`}>{msg.text}</p>}
+        </>} />
 
-      <div className="space-y-3">
-        {data.posts.items.map((p) => (
-          <article key={p.id} id={`post-${p.id}`} className="panel grid gap-4 p-4 sm:grid-cols-[170px_1fr]">
-            <aside className="flex items-center gap-3 sm:flex-col sm:items-center sm:gap-1 sm:text-center">
-              <PlayerHead nick={p.author.nickname} skinVersion={p.author.skinVersion} size={64} />
-              <div><Link href={`/player/${p.author.nickname}`} className="font-bold hover:underline"><RankNick nick={p.author.nickname} rank={p.author.rank} /></Link>
-                <div className="mt-1"><RankBadge rank={p.author.rank} className="!px-2 !py-0.5 !text-[11px]" /></div>
-                <p className="mt-1 text-[11px] text-mute">с {fmtDate(p.author.registeredAt)} · {p.author.postCount} сообщ.</p></div>
-            </aside>
-            <div className="min-w-0">
-              <p className="mb-2 text-xs text-mute">{fmtDateTime(p.createdAt)}{p.editedAt && ` · изменено ${fmtDateTime(p.editedAt)}`}</p>
-              {p.deleted ? <p className="text-sm italic text-mute">Сообщение удалено.</p> : editing?.id === p.id ? (
-                <div className="space-y-2"><Editor value={editing.body} onChange={(v) => setEditing({ id: p.id, body: v })} rows={6} />
-                  <div className="flex gap-2"><button className="btn btn-primary !py-1.5 !text-xs" disabled={busy} onClick={() => act(() => api(`/forum/posts/${p.id}`, { token, method: 'PUT', body: { body: editing.body } }).then(() => setEditing(null)), 'Сохранено')}>Сохранить</button>
-                    <button className="btn btn-ghost !py-1.5 !text-xs" onClick={() => setEditing(null)}>Отмена</button></div></div>
-              ) : (<>
-                {p.quote && <a href={`#post-${p.quote.id}`} className="mb-2 block rounded-lg border-l-2 border-accent bg-bg2 p-2 text-xs text-mute"><b className="text-ink">{p.quote.author}</b>: {p.quote.excerpt}</a>}
-                <RichText text={p.body} />
-              </>)}
-              {!p.deleted && (
-                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-2 text-xs">
-                  {REACTIONS.map(([k, e]) => (
-                    <button key={k} disabled={!token || busy} onClick={() => act(() => api(`/forum/posts/${p.id}/react`, { token, body: { kind: p.myReaction === k ? null : k } }))}
-                      className={`rounded-full border px-2 py-0.5 transition ${p.myReaction === k ? 'border-accent bg-accent/15' : 'border-line hover:bg-card2'}`}>{e} {p.reactions[k] ?? 0}</button>
-                  ))}
-                  <span className="flex-1" />
-                  {token && data.canReply && <button className="text-mute hover:text-ink" onClick={() => { setQuote(p); document.getElementById('reply-box')?.scrollIntoView({ behavior: 'smooth' }); }}>Цитировать</button>}
-                  {p.canEdit && <button className="text-mute hover:text-ink" onClick={() => setEditing({ id: p.id, body: p.body })}>Изменить</button>}
-                  {p.canDelete && <button className="text-mute hover:text-err" onClick={() => window.confirm('Удалить сообщение?') && act(() => api(`/forum/posts/${p.id}`, { token, method: 'DELETE' }))}>Удалить</button>}
-                  {token && <button className="text-mute hover:text-err" onClick={() => { const r = window.prompt('Причина жалобы:'); if (r) act(() => api(`/forum/posts/${p.id}/report`, { token, body: { reason: r } }), 'Жалоба отправлена'); }}>Пожаловаться</button>}
-                  {mod && <>
-                    <button className="text-mute hover:text-ink" onClick={() => { const r = window.prompt(`Предупреждение для ${p.author.nickname}. Причина:`); if (r) act(() => api(`/forum/users/${encodeURIComponent(p.author.nickname)}/warn`, { token, body: { reason: r } }), 'Предупреждение выдано'); }}>Предупредить</button>
-                    <button className="text-mute hover:text-err" onClick={() => { const r = window.prompt(`Блокировка ${p.author.nickname} на форуме. Причина:`); if (!r) return; const d = window.prompt('На сколько дней? (пусто = бессрочно)'); act(() => api(`/forum/users/${encodeURIComponent(p.author.nickname)}/block`, { token, body: { days: d ? parseInt(d, 10) : null, reason: r } }), 'Пользователь заблокирован на форуме'); }}>Заблокировать</button>
-                  </>}
+      {msg && <p role="status" className={`rounded-xl border px-4 py-2.5 text-sm ${msg.ok ? 'border-ok/40 bg-ok/10 text-ok' : 'border-err/40 bg-err/10 text-err'}`}>{msg.text}</p>}
+
+      <div className="space-y-4">
+        {data.posts.items.map((p, idx) => {
+          const isOp = page === 0 && idx === 0;
+          const number = page * data.posts.size + idx + 1;
+          return (
+            <article key={p.id} id={`post-${p.id}`} className={`overflow-hidden rounded-2xl border bg-card ${isOp ? 'border-accent/40' : 'border-line'}`}>
+              <div className="grid sm:grid-cols-[200px_1fr]">
+                <aside className="flex items-center gap-3 border-b border-line bg-bg2/50 p-4 sm:flex-col sm:items-center sm:gap-2 sm:border-b-0 sm:border-r sm:text-center">
+                  <PlayerHead nick={p.author.nickname} skinVersion={p.author.skinVersion} size={80} />
+                  <div className="min-w-0">
+                    <Link href={`/player/${p.author.nickname}`} className="block truncate text-base font-extrabold hover:underline"><RankNick nick={p.author.nickname} rank={p.author.rank} /></Link>
+                    <div className="mt-1"><RankBadge rank={p.author.rank} className="!px-2 !py-0.5 !text-[11px]" /></div>
+                    <p className="mt-2 text-[11px] leading-snug text-mute">Регистрация: {fmtDate(p.author.registeredAt)}<br />Сообщений: {p.author.postCount}</p>
+                  </div>
+                </aside>
+                <div className="flex min-w-0 flex-col p-5">
+                  <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-mute">
+                    {isOp && <span className="rounded-md bg-accent/20 px-2 py-0.5 text-[10px] font-bold uppercase text-accent">Автор темы</span>}
+                    <span>{fmtDateTime(p.createdAt)}</span>{p.editedAt && <span>· изменено {fmtDateTime(p.editedAt)}</span>}
+                    <span className="flex-1" />
+                    <button className="transition hover:text-ink" title="Скопировать ссылку на сообщение" onClick={() => navigator.clipboard?.writeText(`${window.location.origin}/forum/topic/${id}#post-${p.id}`)}>#{number}</button>
+                  </div>
+                  <div className="flex-1">
+                    {p.deleted ? <p className="text-sm italic text-mute">Сообщение удалено.</p> : editing?.id === p.id ? (
+                      <div className="space-y-3"><Editor value={editing.body} onChange={(v) => setEditing({ id: p.id, body: v })} rows={8} />
+                        <div className="flex gap-2"><button className="btn btn-primary !py-1.5 !text-xs" disabled={busy} onClick={() => act(() => api(`/forum/posts/${p.id}`, { token, method: 'PUT', body: { body: editing.body } }).then(() => setEditing(null)), 'Сохранено')}>Сохранить</button>
+                          <button className="btn btn-ghost !py-1.5 !text-xs" onClick={() => setEditing(null)}>Отмена</button></div></div>
+                    ) : (<>
+                      {p.quote && <a href={`#post-${p.quote.id}`} className="mb-3 block rounded-xl border-l-4 border-accent/70 bg-bg2 px-3 py-2 text-xs text-mute transition hover:bg-card2"><b className="text-ink">{p.quote.author}</b> писал(а): {p.quote.excerpt}</a>}
+                      <RichText text={p.body} />
+                    </>)}
+                  </div>
+                  {!p.deleted && (
+                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3 text-xs">
+                      {REACTIONS.map(([k, e]) => (
+                        <button key={k} disabled={!token || busy} onClick={() => act(() => api(`/forum/posts/${p.id}/react`, { token, body: { kind: p.myReaction === k ? null : k } }))}
+                          className={`rounded-full border px-2.5 py-1 transition ${p.myReaction === k ? 'border-accent bg-accent/20' : 'border-line hover:border-accent/50 hover:bg-card2'} disabled:opacity-60`}>{e} <span className="font-semibold tabular-nums">{p.reactions[k] ?? 0}</span></button>
+                      ))}
+                      <span className="flex-1" />
+                      {token && data.canReply && <button className="rounded-lg px-2 py-1 text-mute transition hover:bg-card2 hover:text-ink" onClick={() => { setQuote(p); document.getElementById('reply-box')?.scrollIntoView({ behavior: 'smooth' }); }}>❝ Цитировать</button>}
+                      {p.canEdit && <button className="rounded-lg px-2 py-1 text-mute transition hover:bg-card2 hover:text-ink" onClick={() => setEditing({ id: p.id, body: p.body })}>✎ Изменить</button>}
+                      {p.canDelete && <button className="rounded-lg px-2 py-1 text-mute transition hover:bg-card2 hover:text-err" onClick={() => window.confirm('Удалить сообщение?') && act(() => api(`/forum/posts/${p.id}`, { token, method: 'DELETE' }))}>🗑 Удалить</button>}
+                      {token && <button className="rounded-lg px-2 py-1 text-mute transition hover:bg-card2 hover:text-err" onClick={() => { const r = window.prompt('Причина жалобы:'); if (r) act(() => api(`/forum/posts/${p.id}/report`, { token, body: { reason: r } }), 'Жалоба отправлена'); }}>⚑ Пожаловаться</button>}
+                      {mod && <>
+                        <button className="rounded-lg px-2 py-1 text-mute transition hover:bg-card2 hover:text-ink" onClick={() => { const r = window.prompt(`Предупреждение для ${p.author.nickname}. Причина:`); if (r) act(() => api(`/forum/users/${encodeURIComponent(p.author.nickname)}/warn`, { token, body: { reason: r } }), 'Предупреждение выдано'); }}>⚠ Предупредить</button>
+                        <button className="rounded-lg px-2 py-1 text-mute transition hover:bg-card2 hover:text-err" onClick={() => { const r = window.prompt(`Блокировка ${p.author.nickname} на форуме. Причина:`); if (!r) return; const d = window.prompt('На сколько дней? (пусто = бессрочно)'); act(() => api(`/forum/users/${encodeURIComponent(p.author.nickname)}/block`, { token, body: { days: d ? parseInt(d, 10) : null, reason: r } }), 'Пользователь заблокирован на форуме'); }}>⛔ Заблокировать</button>
+                      </>}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          </article>
-        ))}
+              </div>
+            </article>
+          );
+        })}
       </div>
       <Pagination page={page} total={data.posts.total} size={data.posts.size} onChange={(p) => { setPage(p); }} />
 
-      <section id="reply-box" className="panel space-y-3 p-4">
+      <section id="reply-box" className="space-y-3 rounded-2xl border border-line bg-card p-5">
         {!token ? <p className="text-sm text-mute"><Link href="/login" className="text-sky hover:underline">Войдите</Link>, чтобы ответить.</p>
           : !data.canReply ? <p className="text-sm text-mute">🔒 Тема закрыта.</p> : (<>
-            <h2 className="font-bold">Ответить</h2>
-            {quote && <div className="flex items-start gap-2 rounded-lg border-l-2 border-accent bg-bg2 p-2 text-xs"><span className="flex-1 text-mute">Цитата: <b className="text-ink">{quote.author.nickname}</b>: {quote.body.slice(0, 140)}</span><button onClick={() => setQuote(null)} className="text-mute hover:text-err">✕</button></div>}
-            <Editor value={reply} onChange={setReply} rows={6} placeholder="Ваше сообщение. Чтобы упомянуть игрока, напишите @ник" />
-            <button className="btn btn-primary" disabled={busy || !reply.trim()} onClick={sendReply}>{busy ? 'Отправляем…' : 'Отправить'}</button>
+            <h2 className="text-lg font-extrabold">Ваш ответ</h2>
+            {quote && <div className="flex items-start gap-2 rounded-xl border-l-4 border-accent bg-bg2 p-3 text-xs"><span className="flex-1 text-mute">Цитата: <b className="text-ink">{quote.author.nickname}</b>: {quote.body.slice(0, 160)}</span><button onClick={() => setQuote(null)} className="text-mute hover:text-err" aria-label="Убрать цитату">✕</button></div>}
+            <Editor value={reply} onChange={setReply} rows={7} placeholder="Ваше сообщение. Чтобы упомянуть игрока, напишите @ник" />
+            <button className="btn btn-primary" disabled={busy || !reply.trim()} onClick={sendReply}>{busy ? 'Отправляем…' : 'Отправить ответ'}</button>
           </>)}
       </section>
     </div>

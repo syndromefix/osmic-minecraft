@@ -16,6 +16,7 @@ const NAV: { label: string; href?: string; soon?: boolean }[] = [
   { label: 'Гильдии', href: '/guilds' },
   { label: 'Форум', href: '/forum' },
   { label: 'Лидерборды', href: '/leaderboards' },
+  { label: 'Команда', href: '/team' },
 ];
 
 export function Header() {

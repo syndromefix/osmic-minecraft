@@ -40,7 +40,7 @@ export default function TopUpPage() {
         {data?.packages.map((p) => (
           <div key={p.code} className="rise panel p-5">
             <h3 className="font-bold">{p.name}</h3>
-            <p className="mt-2 text-3xl font-extrabold text-sky"><Orbit amount={p.orbitAmount} size={26} /></p>
+            <p className="mt-2 text-3xl font-extrabold"><Orbit amount={p.orbitAmount} size={26} /></p>
             {p.bonusOrbit > 0 && <p className="text-sm text-ok">+ {p.bonusOrbit} бонус</p>}
             <div className="mt-4 flex items-center justify-between">
               <span className="font-semibold">{money(p.priceMinor, p.currency)}</span>

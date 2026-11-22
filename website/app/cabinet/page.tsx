@@ -11,6 +11,7 @@ import { SkinUpload } from '@/components/cabinet/SkinUpload';
 import { FriendsPanel } from '@/components/cabinet/FriendsPanel';
 import { Orbit } from '@/components/Orbit';
 import { NicknameForm } from '@/components/cabinet/NicknameForm';
+import { SecurityForm } from '@/components/cabinet/SecurityForm';
 import { OrbitHistory } from '@/components/cabinet/OrbitHistory';
 
 export default function Cabinet() {
@@ -32,7 +33,7 @@ export default function Cabinet() {
           <Link href={`/player/${me.nickname}`} className="mt-2 inline-block text-sm text-sky hover:underline">Открыть публичный профиль →</Link>
         </div>
         <div className="text-right">
-          <p className="text-3xl font-extrabold text-sky"><Orbit amount={me.orbitBalance} size={26} /></p>
+          <p className="text-3xl font-extrabold"><Orbit amount={me.orbitBalance} size={26} /></p>
           <div className="mt-2 flex gap-2">
             <Link href="/topup" className="btn btn-primary !px-3 !py-1.5 !text-xs">Пополнить</Link>
             <Link href="/shop" className="btn btn-ghost !px-3 !py-1.5 !text-xs">Магазин</Link>
@@ -52,11 +53,12 @@ export default function Cabinet() {
               <div className="flex justify-between"><dt className="text-mute">Почта подтверждена</dt><dd>{me.emailVerified ? 'да' : 'нет'}</dd></div>
             </dl>
             <button onClick={() => signOut(active.token)} className="btn btn-ghost mt-5">Выйти из аккаунта</button>
-            <p className="mt-4 text-xs text-mute">Смена пароля и почты появится в следующих фазах.</p>
+            <p className="mt-4 text-xs text-mute">Пароль и почту можно сменить в блоке «Безопасность».</p>
           </div>
         </div>
         <div className="space-y-4">
           <OrbitHistory />
+          <SecurityForm />
           <PrivacyForm />
           <FriendsPanel />
         </div>

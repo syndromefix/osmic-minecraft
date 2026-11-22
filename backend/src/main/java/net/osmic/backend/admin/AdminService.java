@@ -9,6 +9,7 @@ import net.osmic.backend.common.ApiException;
 import net.osmic.backend.common.AuditService;
 import net.osmic.backend.economy.EconomyService;
 import net.osmic.backend.notify.NotificationService;
+import net.osmic.backend.media.ImageSupport;
 import net.osmic.backend.profile.SkinService;
 import net.osmic.backend.stats.AchievementService;
 import net.osmic.backend.stats.StatsService;
@@ -25,7 +26,7 @@ import static net.osmic.backend.admin.Body.*;
 public class AdminService {
     private static final Pattern CODE = Pattern.compile("^[a-z0-9_]{2,32}$");
     private static final Set<String> ITEM_TYPES = Set.of("cape", "pet", "wings", "aura", "hands", "legs", "head", "effect");
-    private static final Set<String> SETTINGS = Set.of("nickname_change_cost", "nickname_change_cooldown_days");
+    private static final Set<String> SETTINGS = Set.of("nickname_change_cost", "nickname_change_cooldown_days", "unban_cost", "unmute_cost", "unban_enabled", "unmute_enabled", "cape_price");
 
     private final JdbcTemplate jdbc;
     private final PermissionService perms;
@@ -233,7 +234,7 @@ public class AdminService {
 
     // ================= магазин =================
     public List<Map<String, Object>> shopItems() {
-        return jdbc.queryForList("SELECT code, name, description, type, price_orbit, active, sort_order, texture_png IS NOT NULL AS has_texture FROM cosmetic_items ORDER BY type, sort_order, name");
+        return jdbc.queryForList("SELECT code, name, description, type, price_orbit, active, sort_order, texture_png IS NOT NULL AS has_texture, image_data IS NOT NULL AS has_image, image_animated FROM cosmetic_items ORDER BY type, sort_order, name");
     }
 
     public void saveItem(UUID actor, String existingCode, Map<String, Object> b) {
@@ -261,6 +262,18 @@ public class AdminService {
         if (jdbc.update("UPDATE cosmetic_items SET texture_png=?, texture_version=texture_version+1 WHERE code=? AND type='cape'", png, code) == 0)
             throw err(HttpStatus.NOT_FOUND, "not_found", "Плащ не найден (текстуру можно загрузить только для предмета типа cape)");
         audit.log(actor, "shop.cape_texture", code);
+    }
+
+    public void setItemImage(UUID actor, String code, byte[] raw) {
+        ImageSupport.Detected d = ImageSupport.validate(raw, 512 * 1024, 2048);
+        if (jdbc.update("UPDATE cosmetic_items SET image_data=?, image_type=?, image_animated=?, image_version=image_version+1 WHERE code=?", raw, d.type(), d.animated(), code) == 0)
+            throw err(HttpStatus.NOT_FOUND, "not_found", "Предмет не найден");
+        audit.log(actor, "shop.item_image", code, "{\"animated\":" + d.animated() + "}");
+    }
+
+    public void clearItemImage(UUID actor, String code) {
+        jdbc.update("UPDATE cosmetic_items SET image_data=NULL, image_type=NULL, image_animated=false WHERE code=?", code);
+        audit.log(actor, "shop.item_image_clear", code);
     }
 
     public List<Map<String, Object>> privilegesAdmin() {

@@ -17,3 +17,9 @@ V7: roles, role_permissions, account_roles, news, seasons.
 V8: matches, match_players, stat_events (единый источник статистики), achievements, account_achievements, punishments.
 V9: guilds, guild_members (один аккаунт = одна гильдия, один лидер), guild_invites.
 V10: notifications, forum_* (categories, boards, topics, posts, reactions, subscriptions, reports, drafts, blocks, warnings) + структура форума по умолчанию, настройки уведомлений.
+
+## Миграция V11
+cosmetic_items: image_data/type/version/animated (картинка предмета). punishments: no_buyout, bought_out. settings: unban_cost, unmute_cost. guilds: color, avatar_*, banner_*. security_codes (сброс пароля, смена почты). Стартовые плащи osmic_cape_cosmos / luna / astra (с текстурой и превью).
+
+## Миграция V12
+account_capes (право на плащ + текущий PNG), forum_images, settings: unban_enabled, unmute_enabled, cape_price (+ стартовые цены разбана 500 и размута 200), guilds.description до 2000 символов. Каталожные плащи (type='cape') скрыты (active=false), покупатели получили право на плащ.

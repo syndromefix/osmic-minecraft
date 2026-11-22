@@ -35,4 +35,18 @@ public class MailService {
                     "Не удалось отправить письмо. Попробуйте позже.");
         }
     }
+
+    public void send(String to, String subject, String text) {
+        SimpleMailMessage m = new SimpleMailMessage();
+        m.setFrom(from);
+        m.setTo(to);
+        m.setSubject(subject);
+        m.setText(text);
+        try {
+            sender.send(m);
+        } catch (Exception e) {
+            log.error("Mail send failed", e);
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "mail_unavailable", "Не удалось отправить письмо. Попробуйте позже.");
+        }
+    }
 }

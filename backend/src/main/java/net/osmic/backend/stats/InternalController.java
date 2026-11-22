@@ -7,6 +7,8 @@ import java.util.Map;
 import net.osmic.backend.activity.ActivityService;
 import net.osmic.backend.auth.Hashing;
 import net.osmic.backend.common.ApiException;
+import net.osmic.backend.guild.GuildDtos.*;
+import net.osmic.backend.guild.GuildService;
 import net.osmic.backend.profile.PlayerService;
 import net.osmic.backend.stats.StatsDtos.*;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,12 +27,13 @@ public class InternalController {
     private final PunishmentService punishments;
     private final PlayerService players;
     private final ActivityService activity;
+    private final GuildService guilds;
     private final StringRedisTemplate redis;
     private final String serverKey;
 
     public InternalController(StatsService stats, PunishmentService punishments, PlayerService players, ActivityService activity,
-                              StringRedisTemplate redis, @Value("${osmic.security.server-key:}") String serverKey) {
-        this.stats = stats; this.punishments = punishments; this.players = players; this.activity = activity;
+                              GuildService guilds, StringRedisTemplate redis, @Value("${osmic.security.server-key:}") String serverKey) {
+        this.stats = stats; this.punishments = punishments; this.players = players; this.activity = activity; this.guilds = guilds;
         this.redis = redis; this.serverKey = serverKey;
     }
 
@@ -82,5 +85,36 @@ public class InternalController {
     @GetMapping("/punishments/active")
     public List<PunishmentDto> active(@RequestHeader(value = "X-Osmic-Server-Key", required = false) String key, @RequestParam String nickname) {
         auth(key); return punishments.active(players.requireId(nickname));
+    }
+
+    // ---------- гильдии: создаются ТОЛЬКО из игры ----------
+    @PostMapping("/guilds")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void createGuild(@RequestHeader(value = "X-Osmic-Server-Key", required = false) String key, @RequestBody GameCreate r) {
+        auth(key); guilds.createFromGame(r);
+    }
+
+    @PutMapping("/guilds/{name}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void updateGuild(@RequestHeader(value = "X-Osmic-Server-Key", required = false) String key, @PathVariable String name, @RequestBody GameUpdate r) {
+        auth(key); guilds.gameUpdate(name, r);
+    }
+
+    @DeleteMapping("/guilds/{name}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteGuild(@RequestHeader(value = "X-Osmic-Server-Key", required = false) String key, @PathVariable String name) {
+        auth(key); guilds.adminDelete(name);
+    }
+
+    @PostMapping("/guilds/{name}/members")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void addMember(@RequestHeader(value = "X-Osmic-Server-Key", required = false) String key, @PathVariable String name, @RequestBody GameMember m) {
+        auth(key); guilds.gameAddMember(name, m);
+    }
+
+    @DeleteMapping("/guilds/{name}/members/{nickname}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeMember(@RequestHeader(value = "X-Osmic-Server-Key", required = false) String key, @PathVariable String name, @PathVariable String nickname) {
+        auth(key); guilds.gameRemoveMember(name, nickname);
     }
 }

@@ -52,11 +52,14 @@ public class PlayerService {
                        (SELECT count(*) FROM profile_reactions x WHERE x.target_id=a.id AND x.value=-1) AS dislikes,
                        s.version AS skin_version,
                        COALESCE(st.show_friends, true) AS show_friends,
-                       COALESCE(st.show_current_mode, true) AS show_mode
+                       COALESCE(st.show_current_mode, true) AS show_mode,
+                       gu.name AS guild_name, gu.tag AS guild_tag, gu.color AS guild_color
                 FROM accounts a
                 JOIN account_ranks r ON r.account_id=a.id
                 LEFT JOIN skins s ON s.account_id=a.id
                 LEFT JOIN account_settings st ON st.account_id=a.id
+                LEFT JOIN guild_members gmm ON gmm.account_id=a.id
+                LEFT JOIN guilds gu ON gu.id=gmm.guild_id
                 WHERE a.id=?""", (rs, i) -> {
             String n = rs.getString("nickname");
             int sv = rs.getInt("skin_version");
@@ -67,7 +70,8 @@ public class PlayerService {
             String mode = showMode ? redis.opsForValue().get("osmic:player:mode:" + n.toLowerCase()) : null;
             return new ProfileDto(n, Briefs.rank(rs), rs.getString("status_text"), rs.getTimestamp("created_at").toInstant(),
                     Briefs.online(redis, n), mode, rs.getInt("likes"), rs.getInt("dislikes"), skin,
-                    showFriends ? friends.countFriends(id) : null, showFriends, null);
+                    showFriends ? friends.countFriends(id) : null, showFriends,
+                    rs.getString("guild_name") == null ? null : new GuildBadge(rs.getString("guild_name"), rs.getString("guild_tag"), rs.getString("guild_color")), null);
         }, id);
         if (viewer == null) return base;
         boolean self = viewer.equals(id);

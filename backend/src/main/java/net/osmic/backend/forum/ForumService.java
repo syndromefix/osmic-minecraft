@@ -65,7 +65,8 @@ public class ForumService {
                    t.views, t.created_at, t.last_post_at,
                    (SELECT a2.nickname FROM forum_posts p2 JOIN accounts a2 ON a2.id=p2.author_id WHERE p2.topic_id=t.id AND NOT p2.deleted ORDER BY p2.id DESC LIMIT 1)
             FROM forum_topics t JOIN forum_boards b ON b.id=t.board_id JOIN accounts a ON a.id=t.author_id
-            JOIN account_ranks r ON r.account_id=a.id WHERE NOT t.deleted """;
+            JOIN account_ranks r ON r.account_id=a.id WHERE NOT t.deleted
+            """;
 
     private static TopicBrief topicBrief(java.sql.ResultSet rs) throws java.sql.SQLException {
         return new TopicBrief(rs.getLong(1), rs.getString(2), rs.getInt(3), rs.getString(4), rs.getString(5), rs.getString(6), rs.getBoolean(7),
@@ -100,8 +101,8 @@ public class ForumService {
                 SELECT (SELECT count(*) FROM forum_topics WHERE NOT deleted), (SELECT count(*) FROM forum_posts p JOIN forum_topics t ON t.id=p.topic_id WHERE NOT p.deleted AND NOT t.deleted),
                        (SELECT count(*) FROM accounts WHERE email_verified_at IS NOT NULL)""",
                 (rs, i) -> new ForumStats(rs.getLong(1), rs.getLong(2), rs.getLong(3)));
-        List<TopicBrief> latest = jdbc.query(TOPIC_SELECT + "ORDER BY t.last_post_at DESC LIMIT 8", (rs, i) -> topicBrief(rs));
-        List<TopicBrief> popular = jdbc.query(TOPIC_SELECT + "ORDER BY t.views DESC, t.last_post_at DESC LIMIT 8", (rs, i) -> topicBrief(rs));
+        List<TopicBrief> latest = jdbc.query(TOPIC_SELECT + " ORDER BY t.last_post_at DESC LIMIT 8", (rs, i) -> topicBrief(rs));
+        List<TopicBrief> popular = jdbc.query(TOPIC_SELECT + " ORDER BY t.views DESC, t.last_post_at DESC LIMIT 8", (rs, i) -> topicBrief(rs));
         return new ForumHome(new ArrayList<>(cats.values()), stats, latest, popular);
     }
 
@@ -112,7 +113,7 @@ public class ForumService {
         if (b.isEmpty()) throw notFound("Раздел");
         page = Math.max(0, page);
         Long total = jdbc.queryForObject("SELECT count(*) FROM forum_topics WHERE board_id=? AND NOT deleted", Long.class, boardId);
-        List<TopicBrief> items = jdbc.query(TOPIC_SELECT + "AND t.board_id=? ORDER BY t.pinned DESC, t.last_post_at DESC LIMIT ? OFFSET ?",
+        List<TopicBrief> items = jdbc.query(TOPIC_SELECT + " AND t.board_id=? ORDER BY t.pinned DESC, t.last_post_at DESC LIMIT ? OFFSET ?",
                 (rs, i) -> topicBrief(rs), boardId, TOPICS_PER_PAGE, (long) page * TOPICS_PER_PAGE);
         boolean can = viewer != null && (!(Boolean) b.get(0)[2] || isMod(viewer));
         return new BoardPage(boardId, (String) b.get(0)[0], (String) b.get(0)[1], can, new PageDto<>(items, total == null ? 0 : total, page, TOPICS_PER_PAGE));

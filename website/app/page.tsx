@@ -1,11 +1,14 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { api, NewsItem } from '@/lib/api';
+import { api, Highlights, NewsItem } from '@/lib/api';
 import { MODES } from '@/lib/modes';
 import { useNetworkStatus } from '@/lib/useNetworkStatus';
 import { ModeCard } from '@/components/ModeCard';
 import { useAccounts } from '@/lib/accounts';
+import { PlayerHead } from '@/components/PlayerHead';
+import { RankNick } from '@/components/NickName';
+import { GuildAvatar, GuildLabel } from '@/components/GuildLabel';
 import { BrandImage } from '@/components/BrandImage';
 import { BRAND } from '@/lib/brand';
 
@@ -13,7 +16,8 @@ export default function Home() {
   const { data, error, loading } = useNetworkStatus();
   const { active, ready } = useAccounts();
   const [news, setNews] = useState<NewsItem[] | null>(null);
-  useEffect(() => { api<NewsItem[]>('/news?limit=6').then(setNews).catch(() => setNews([])); }, []);
+  const [hl, setHl] = useState<Highlights | null>(null);
+  useEffect(() => { api<NewsItem[]>('/news?limit=6').then(setNews).catch(() => setNews([])); api<Highlights>('/home/highlights').then(setHl).catch(() => {}); }, []);
 
   return (
     <div className="space-y-10">
@@ -63,6 +67,20 @@ export default function Home() {
           ))}
         </div>
       </section>
+
+      {hl && (hl.topPlayers.length > 0 || hl.topGuilds.length > 0) && (
+        <section className="grid gap-4 md:grid-cols-2">
+          <div className="panel p-5"><h3 className="mb-3 font-bold">Популярные игроки</h3>
+            {hl.topPlayers.length === 0 && <p className="text-sm text-mute">Пока нет оценок.</p>}
+            <ul className="space-y-2">{hl.topPlayers.map((p) => (
+              <li key={p.player.nickname}><Link href={`/player/${p.player.nickname}`} className="flex items-center gap-2 text-sm hover:underline"><PlayerHead nick={p.player.nickname} skinVersion={p.player.skinVersion} size={28} /><span className="flex-1 truncate font-semibold"><RankNick nick={p.player.nickname} rank={p.player.rank} /></span><span className="text-xs text-mute">👍 {p.likes}</span></Link></li>))}</ul></div>
+          <div className="panel p-5"><h3 className="mb-3 font-bold">Топ гильдий</h3>
+            {hl.topGuilds.length === 0 && <p className="text-sm text-mute">Пока нет гильдий.</p>}
+            <ul className="space-y-2">{hl.topGuilds.map((g) => (
+              <li key={g.name}><Link href={`/guilds/${encodeURIComponent(g.name)}`} className="flex items-center gap-2 text-sm hover:underline"><GuildAvatar name={g.name} emblem={g.emblem} color={g.color} avatarVersion={g.avatarVersion} size={28} /><GuildLabel name={g.name} tag={g.tag} color={g.color} className="flex-1 truncate font-semibold" /><span className="text-xs text-mute">{g.wins} поб.</span></Link></li>))}</ul></div>
+
+        </section>
+      )}
     </div>
   );
 }

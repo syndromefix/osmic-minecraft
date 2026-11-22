@@ -19,9 +19,9 @@ public final class StatsDtos {
     public record MatchDto(String mode, String submode, String result, Instant at, int durationSeconds, int kills, int deaths,
                            Integer place, List<String> participants) {}
     public record ActivityDto(String type, String text, Instant at) {}
-    public record PunishmentDto(String type, String reason, String scope, String issuedBy, Instant issuedAt, Instant expiresAt, String status) {}
+    public record PunishmentDto(String type, String reason, String scope, String issuedBy, Instant issuedAt, Instant expiresAt, String status, boolean boughtOut) {}
     public record LeaderRow(int pos, String nickname, String nickColor, Integer skinVersion, long value) {}
-    public record GuildLeaderRow(int pos, String name, String emblem, int level, int members, long value) {}
+    public record GuildLeaderRow(int pos, String name, String color, String emblem, int level, int members, long value, Integer avatarVersion) {}
 
     // ---- внутренние (игровые серверы) ----
     public record PlayerResult(@NotBlank String nickname, @NotBlank String result, @Min(0) int kills, @Min(0) int deaths,

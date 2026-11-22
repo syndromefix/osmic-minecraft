@@ -35,6 +35,19 @@
 ## GET /api/v1/internal/punishments/active?nickname=Tester
 Активные бан и мут игрока (для проверки при входе и в чате). Ответ: список `{type, reason, scope, issuedBy, issuedAt, expiresAt, status}`.
 
+## Гильдии (создаются ТОЛЬКО отсюда, т. е. из игры)
+Публичного API создания гильдии нет. Лидер должен быть зарегистрированным игроком с подтверждённой почтой.
+- `POST /api/v1/internal/guilds` создать гильдию:
+  `{ "leader": "Tester", "name": "Красные Волки", "tag": "RED", "color": "red", "emblem": "🐺", "description": "Описание" }`
+  `tag`, `emblem`, `description` необязательны. Ответ 204. Ошибки: 409 `already_in_guild` (игрок уже в гильдии), 409 `already_exists` (название/тег заняты), 400 `bad_color`.
+- `PUT /api/v1/internal/guilds/{название}` обновить: `{ "color": "#FF5555", "level": 3, "xp": 1500, "description": "…", "tag": "RED" }` (любые поля по отдельности).
+- `POST /api/v1/internal/guilds/{название}/members` добавить участника: `{ "nickname": "Alex", "role": "member" }` (`member` или `officer`).
+- `DELETE /api/v1/internal/guilds/{название}/members/{ник}` убрать участника (лидера удалить нельзя).
+- `DELETE /api/v1/internal/guilds/{название}` распустить гильдию.
+
+**Цвет гильдии** (`color`) — тот, что выбрал игрок в игре; сайт красит им название и тег. Допустимо: `#RRGGBB` или `RRGGBB`; название цвета Minecraft (`black`, `dark_blue`, `dark_green`, `dark_aqua`, `dark_red`, `dark_purple`, `gold`, `gray`, `dark_gray`, `blue`, `green`, `aqua`, `red`, `light_purple`, `yellow`, `white`); код `&c` (`&0`…`&f`). Без `color` ставится цвет по умолчанию `#A78BFA`.
+Название в адресе кодируйте (пробелы и кириллица: URL-кодирование).
+
 ## Проверка вручную (PowerShell, после `docker compose up`)
 Задайте `OSMIC_SERVER_API_KEY` в `.env` (например, 40 случайных символов) и перезапустите: `docker compose up -d backend`.
 ```powershell
@@ -48,3 +61,12 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/v1/internal/presen
 ```
 Затем откройте профиль игрока (вкладки «Статистика», «Матчи», «Активность»), лидерборды и главную страницу.
 Ошибки: 401 `bad_key` (неверный ключ), 503 `internal_disabled` (ключ не задан), 400 `bad_request` (неверный режим/формат).
+
+Создать гильдию (PowerShell):
+```powershell
+$b = @{ leader = "Tester"; name = "Red Wolves"; tag = "RED"; color = "red"; emblem = "🐺" } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/v1/internal/guilds -Headers $h -ContentType "application/json; charset=utf-8" -Body $b
+```
+Откройте `/guilds`: название и тег красные.
+
+Снятие бана/мута (в том числе выкупленного игроком за ORBIT) видно в `GET /api/v1/internal/punishments/active`: наказание пропадает из списка активных.

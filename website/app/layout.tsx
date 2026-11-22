@@ -1,9 +1,13 @@
 import type { Metadata } from 'next';
-import { Manrope } from 'next/font/google';
+import localFont from "next/font/local";
 import './globals.css';
 import { Providers } from '@/components/Providers';
 
-const manrope = Manrope({ subsets: ['latin', 'cyrillic'], variable: '--font-manrope', display: 'swap' });
+const manrope = localFont({
+  src: "../fonts/Manrope-VariableFont_wght.ttf",
+  display: "swap",
+  variable: "--font-manrope",
+  weight: "200 800",});
 
 export const metadata: Metadata = {
   title: 'OSMIC — Minecraft-проект',

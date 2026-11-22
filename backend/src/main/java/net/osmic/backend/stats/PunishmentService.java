@@ -30,11 +30,11 @@ public class PunishmentService {
 
     /** Публичный список: служебная заметка (internal_note) не отдаётся. */
     public List<PunishmentDto> publicList(UUID account) {
-        return jdbc.query("SELECT p.type, p.reason, p.scope, i.nickname, p.issued_at, p.expires_at, " + STATUS_SQL + """
-                 FROM punishments p LEFT JOIN accounts i ON i.id=p.issued_by
-                WHERE p.account_id=? ORDER BY p.issued_at DESC LIMIT 100""",
+        return jdbc.query("SELECT p.type, p.reason, p.scope, i.nickname, p.issued_at, p.expires_at, " + STATUS_SQL + ", p.bought_out"
+                        + " FROM punishments p LEFT JOIN accounts i ON i.id=p.issued_by"
+                        + " WHERE p.account_id=? ORDER BY p.issued_at DESC LIMIT 100",
                 (rs, n) -> new PunishmentDto(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
-                        rs.getTimestamp(5).toInstant(), rs.getTimestamp(6) == null ? null : rs.getTimestamp(6).toInstant(), rs.getString(7)),
+                        rs.getTimestamp(5).toInstant(), rs.getTimestamp(6) == null ? null : rs.getTimestamp(6).toInstant(), rs.getString(7), rs.getBoolean(8)),
                 account);
     }
 
@@ -44,7 +44,7 @@ public class PunishmentService {
     }
 
     @Transactional
-    public void issue(UUID actor, UUID target, String type, String reason, String scope, Integer durationHours, String note) {
+    public void issue(UUID actor, UUID target, String type, String reason, String scope, Integer durationHours, String note, boolean noBuyout) {
         if (!TYPES.contains(type)) throw new ApiException(HttpStatus.BAD_REQUEST, "bad_request", "Тип: ban, mute, kick, warn");
         if (reason == null || reason.isBlank() || reason.length() > 300) throw new ApiException(HttpStatus.BAD_REQUEST, "bad_request", "Укажите причину (до 300 символов)");
         if (durationHours != null && durationHours <= 0) throw new ApiException(HttpStatus.BAD_REQUEST, "bad_request", "Срок должен быть положительным");
@@ -54,9 +54,9 @@ public class PunishmentService {
             case "kick", "warn" -> Instant.now();
             default -> durationHours == null ? null : Instant.now().plus(durationHours, ChronoUnit.HOURS);
         };
-        jdbc.update("INSERT INTO punishments (account_id, type, reason, scope, issued_by, expires_at, internal_note) VALUES (?,?,?,?,?,?,?)",
+        jdbc.update("INSERT INTO punishments (account_id, type, reason, scope, issued_by, expires_at, internal_note, no_buyout) VALUES (?,?,?,?,?,?,?,?)",
                 target, type, reason.trim(), scope == null || scope.isBlank() ? "network" : scope, actor,
-                expires == null ? null : Timestamp.from(expires), note);
+                expires == null ? null : Timestamp.from(expires), note, noBuyout);
         audit.log(actor, "punish." + type, jdbc.queryForObject("SELECT nickname FROM accounts WHERE id=?", String.class, target), null);
     }
 
@@ -68,7 +68,7 @@ public class PunishmentService {
     }
 
     public record AdminPunishment(long id, String nickname, String type, String reason, String scope, String issuedBy,
-                                  Instant issuedAt, Instant expiresAt, String status, String note) {}
+                                  Instant issuedAt, Instant expiresAt, String status, String note, boolean noBuyout, boolean boughtOut) {}
 
     public PageDto<AdminPunishment> adminList(String query, int page) {
         int size = 25;
@@ -78,10 +78,11 @@ public class PunishmentService {
         Long total = jdbc.queryForObject("SELECT count(*) FROM punishments p JOIN accounts a ON a.id=p.account_id WHERE (?='' OR a.nickname ILIKE ? ESCAPE '\\')",
                 Long.class, q, like);
         List<AdminPunishment> items = jdbc.query("SELECT p.id, a.nickname, p.type, p.reason, p.scope, i.nickname, p.issued_at, p.expires_at, "
-                        + STATUS_SQL + ", p.internal_note FROM punishments p JOIN accounts a ON a.id=p.account_id LEFT JOIN accounts i ON i.id=p.issued_by "
+                        + STATUS_SQL + ", p.internal_note, p.no_buyout, p.bought_out FROM punishments p JOIN accounts a ON a.id=p.account_id LEFT JOIN accounts i ON i.id=p.issued_by "
                         + "WHERE (?='' OR a.nickname ILIKE ? ESCAPE '\\') ORDER BY p.issued_at DESC LIMIT ? OFFSET ?",
                 (rs, n) -> new AdminPunishment(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6),
-                        rs.getTimestamp(7).toInstant(), rs.getTimestamp(8) == null ? null : rs.getTimestamp(8).toInstant(), rs.getString(9), rs.getString(10)),
+                        rs.getTimestamp(7).toInstant(), rs.getTimestamp(8) == null ? null : rs.getTimestamp(8).toInstant(), rs.getString(9), rs.getString(10),
+                        rs.getBoolean(11), rs.getBoolean(12)),
                 q, like, size, (long) page * size);
         return new PageDto<>(items, total == null ? 0 : total, page, size);
     }

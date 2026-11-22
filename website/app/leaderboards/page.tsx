@@ -7,6 +7,7 @@ import { PlayerHead } from '@/components/PlayerHead';
 import { NickName } from '@/components/NickName';
 import { Pagination } from '@/components/Pagination';
 import { fmtDuration } from '@/components/profile/format';
+import { GuildAvatar, GuildLabel } from '@/components/GuildLabel';
 
 const METRICS = [['wins', 'Победы'], ['kills', 'Убийства'], ['playtime', 'Время игры'], ['games', 'Игры'], ['guilds', 'Гильдии']] as const;
 const PERIODS = [['all', 'Всё время'], ['month', 'Месяц'], ['week', 'Неделя'], ['season', 'Сезон']] as const;
@@ -77,8 +78,8 @@ export default function LeaderboardsPage() {
           {guilds.items.map((r) => (
             <Link key={r.name} href={`/guilds/${encodeURIComponent(r.name)}`} className={`flex items-center gap-4 p-3 transition hover:bg-card2 ${r.pos <= 3 ? 'bg-card2/40' : ''}`}>
               <span className="w-10 text-center text-lg font-extrabold">{r.pos <= 3 ? MEDAL[r.pos - 1] : r.pos}</span>
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-bg2 text-2xl">{r.emblem}</span>
-              <span className="flex-1 truncate font-semibold">{r.name} <span className="text-xs text-mute">ур. {r.level} · {r.members} уч.</span></span>
+              <GuildAvatar name={r.name} emblem={r.emblem} color={r.color} avatarVersion={r.avatarVersion} size={40} />
+              <span className="flex-1 truncate font-semibold"><GuildLabel name={r.name} color={r.color} showTag={false} /> <span className="text-xs text-mute">ур. {r.level} · {r.members} уч.</span></span>
               <span className="font-extrabold tabular-nums">{r.value}</span>
             </Link>
           ))}

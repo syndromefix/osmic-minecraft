@@ -39,6 +39,7 @@ export type Profile = {
   skinVersion: number | null;
   friendsCount: number | null;
   friendsVisible: boolean;
+  guild: { name: string; tag: string | null; color: string } | null;
   viewer: { isSelf: boolean; friendStatus: FriendStatus; myReaction: number } | null;
 };
 export type Brief = { nickname: string; rank: Rank; online: boolean; skinVersion: number | null };
@@ -48,7 +49,7 @@ export type Settings = { showFriends: boolean; showActivity: boolean; showCurren
 export type FriendsOverview = { friends: Brief[]; incoming: Brief[]; outgoing: Brief[] };
 
 export type ItemType = 'cape' | 'pet' | 'wings' | 'aura' | 'hands' | 'legs' | 'head' | 'effect';
-export type ShopItem = { code: string; name: string; description: string; type: ItemType; price: number; owned: boolean; equipped: boolean; textureVersion: number | null };
+export type ShopItem = { code: string; name: string; description: string; type: ItemType; price: number; owned: boolean; equipped: boolean; textureVersion: number | null; imageVersion: number | null; imageAnimated: boolean };
 export type PrivilegeItem = { code: string; name: string; description: string; price: number; colorFrom: string | null; colorVia: string | null; colorTo: string | null; nickColor: string | null; owned: boolean; current: boolean };
 export type Tx = { amount: number; balanceAfter: number; kind: string; at: string };
 export type OrbitPackage = { code: string; name: string; orbitAmount: number; bonusOrbit: number; priceMinor: number; currency: string };
@@ -101,16 +102,16 @@ export type StatsResponse = { modes: ModeStat[]; activity: { date: string; match
 export type Achievement = { code: string; name: string; description: string; rarity: 'common' | 'rare' | 'epic' | 'legendary'; category: string; icon: string; secret: boolean; unlocked: boolean; unlockedAt: string | null; progress: number; threshold: number | null };
 export type MatchRow = { mode: string; submode: string | null; result: 'win' | 'loss' | 'draw'; at: string; durationSeconds: number; kills: number; deaths: number; place: number | null; participants: string[] };
 export type ActivityRow = { type: string; text: string; at: string };
-export type PunishmentRow = { type: 'ban' | 'mute' | 'kick' | 'warn'; reason: string; scope: string; issuedBy: string | null; issuedAt: string; expiresAt: string | null; status: 'active' | 'expired' | 'revoked' };
+export type PunishmentRow = { type: 'ban' | 'mute' | 'kick' | 'warn'; reason: string; scope: string; issuedBy: string | null; issuedAt: string; expiresAt: string | null; status: 'active' | 'expired' | 'revoked'; boughtOut: boolean };
 export type LeaderRow = { pos: number; nickname: string; nickColor: string | null; skinVersion: number | null; value: number };
-export type GuildLeaderRow = { pos: number; name: string; emblem: string; level: number; members: number; value: number };
+export type GuildLeaderRow = { pos: number; name: string; color: string; emblem: string; level: number; members: number; value: number; avatarVersion: number | null };
 
 // ---- гильдии ----
-export type GuildBrief = { name: string; tag: string | null; emblem: string; level: number; members: number };
+export type GuildBrief = { name: string; tag: string | null; color: string; emblem: string; level: number; members: number; wins: number; avatarVersion: number | null };
 export type GuildMember = { nickname: string; rank: Rank; skinVersion: number | null; role: 'leader' | 'officer' | 'member'; online: boolean };
-export type GuildDetail = { name: string; tag: string | null; emblem: string; description: string; level: number; xp: number; createdAt: string; members: GuildMember[]; totals: { games: number; wins: number; kills: number }; viewer: { myRole: string | null; invited: boolean } | null };
-export type PlayerGuild = { name: string; tag: string | null; emblem: string; level: number; members: number; role: string; totals: { games: number; wins: number; kills: number } };
-export type GuildInvite = { guildName: string; emblem: string; at: string };
+export type GuildDetail = { name: string; tag: string | null; color: string; emblem: string; description: string; level: number; xp: number; createdAt: string; avatarVersion: number | null; bannerVersion: number | null; members: GuildMember[]; totals: { games: number; wins: number; kills: number }; viewer: { myRole: string | null; invited: boolean } | null };
+export type PlayerGuild = { name: string; tag: string | null; color: string; emblem: string; avatarVersion: number | null; level: number; members: number; role: string; totals: { games: number; wins: number; kills: number } };
+export type GuildInvite = { guildName: string; emblem: string; color: string; at: string };
 
 // ---- уведомления и новости ----
 export type NotificationRow = { id: number; type: string; text: string; link: string | null; read: boolean; at: string };
@@ -126,3 +127,20 @@ export type BoardPage = { id: number; name: string; description: string; canCrea
 export type ForumPost = { id: number; author: { nickname: string; rank: Rank; skinVersion: number | null; registeredAt: string; postCount: number }; body: string; createdAt: string; editedAt: string | null; deleted: boolean; quote: { id: number; author: string; excerpt: string } | null; reactions: Record<string, number>; myReaction: string | null; canEdit: boolean; canDelete: boolean };
 export type TopicPage = { id: number; title: string; boardId: number; boardName: string; pinned: boolean; closed: boolean; views: number; createdAt: string; subscribed: boolean; canReply: boolean; canModerate: boolean; posts: Page<ForumPost> };
 export type Draft = { id: number; boardId: number | null; title: string; body: string; updatedAt: string };
+
+export const capeOfUrl = (nick: string, v: number) => `/api/v1/players/${encodeURIComponent(nick)}/cape?v=${v}`;
+export const itemImageUrl = (code: string, v: number) => `/api/v1/shop/items/${encodeURIComponent(code)}/image?v=${v}`;
+export const guildImageUrl = (name: string, kind: 'avatar' | 'banner', v: number) => `/api/v1/guilds/${encodeURIComponent(name)}/${kind}?v=${v}`;
+
+// ---- выкуп наказаний ----
+export type Buyout = { id: number; type: 'ban' | 'mute'; reason: string; scope: string; expiresAt: string | null; purchasable: boolean; note: string | null };
+export type BuyoutOverview = { unbanCost: number; unbanEnabled: boolean; unmuteCost: number; unmuteEnabled: boolean; items: Buyout[] };
+export type CapeInfo = { price: number; unlocked: boolean; hasCape: boolean; version: number | null };
+
+// ---- поиск, команда, главная ----
+export type SearchResult = { players: Brief[]; guilds: GuildBrief[] };
+export type TeamGroup = { rank: Rank; members: Brief[] };
+export type Highlights = {
+  topPlayers: { player: Brief; likes: number }[];
+  topGuilds: GuildBrief[];
+};

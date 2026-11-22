@@ -1,13 +1,22 @@
 'use client';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
-import { api, ApiError, GuildDetail } from '@/lib/api';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api, ApiError, GuildDetail, guildImageUrl } from '@/lib/api';
 import { useAccounts } from '@/lib/accounts';
 import { PlayerHead } from '@/components/PlayerHead';
 import { RankNick } from '@/components/NickName';
+import { GuildAvatar, GuildLabel, readableColor } from '@/components/GuildLabel';
+import { ImageCropper } from '@/components/ImageCropper';
+import { RichText } from '@/components/RichText';
+import { Editor } from '@/components/forum/Editor';
 
 const ROLE: Record<string, string> = { leader: 'Лидер', officer: 'Офицер', member: 'Участник' };
+type Kind = 'avatar' | 'banner';
+const CROP: Record<Kind, { aspect: number; w: number; h: number; max: number; title: string }> = {
+  avatar: { aspect: 1, w: 512, h: 512, max: 512 * 1024, title: 'Аватар гильдии' },
+  banner: { aspect: 15 / 4, w: 1500, h: 400, max: 1024 * 1024, title: 'Баннер гильдии' },
+};
 
 export default function GuildPage() {
   const params = useParams<{ name: string }>();
@@ -20,6 +29,10 @@ export default function GuildPage() {
   const [inviteNick, setInviteNick] = useState('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [crop, setCrop] = useState<{ kind: Kind; file: File } | null>(null);
+  const [editDesc, setEditDesc] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const kindRef = useRef<Kind>('avatar');
 
   const load = useCallback(async () => {
     try { setG(await api<GuildDetail>(`/guilds/${encodeURIComponent(name)}`, { token })); setError(''); setNotFound(false); }
@@ -36,30 +49,91 @@ export default function GuildPage() {
     catch (e) { setMsg({ ok: false, text: (e as ApiError).message }); } finally { setBusy(false); }
   }
 
+  function pick(kind: Kind) { kindRef.current = kind; fileRef.current?.click(); }
+
+  async function saveImage(blob: Blob, fileName: string) {
+    if (!crop) return;
+    setBusy(true); setMsg(null);
+    try {
+      const form = new FormData(); form.append('file', blob, fileName);
+      await api(`/guilds/mine/${crop.kind}`, { token, method: 'PUT', form });
+      setCrop(null); await load();
+      setMsg({ ok: true, text: crop.kind === 'avatar' ? 'Аватар обновлён' : 'Баннер обновлён' });
+    } catch (e) { setMsg({ ok: false, text: (e as ApiError).message }); } finally { setBusy(false); }
+  }
+
   if (!ready || (!g && !notFound && !error)) return <div className="panel h-56 animate-pulse" />;
   if (notFound) return <div className="panel p-8 text-center"><h1 className="text-2xl font-bold">Гильдия не найдена</h1><Link href="/guilds" className="btn btn-ghost mt-4">К списку гильдий</Link></div>;
   if (!g) return <div className="panel p-8 text-center text-err">{error}</div>;
 
   const my = g.viewer?.myRole ?? null;
   const canManage = my === 'leader', canInvite = my === 'leader' || my === 'officer';
+  const c = readableColor(g.color);
+
+  /** Круглая кнопка загрузки, появляется при наведении (на телефоне видна всегда). */
+  const HoverBtn = ({ kind, label, className }: { kind: Kind; label: string; className: string }) => (
+    <div className={`absolute z-10 flex gap-1.5 opacity-100 transition md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 ${className}`}>
+      <button type="button" title={label} aria-label={label} disabled={busy} onClick={() => pick(kind)}
+        className="flex h-9 w-9 items-center justify-center rounded-full bg-black/70 text-base text-white ring-1 ring-white/30 backdrop-blur transition hover:bg-accent">📷</button>
+      {(kind === 'avatar' ? g.avatarVersion : g.bannerVersion) != null && (
+        <button type="button" title="Убрать картинку" aria-label="Убрать картинку" disabled={busy} onClick={() => window.confirm('Убрать картинку?') && run(`/guilds/mine/${kind}`, 'DELETE', undefined, 'Картинка убрана')}
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-black/70 text-sm text-white ring-1 ring-white/30 backdrop-blur transition hover:bg-err">🗑</button>
+      )}
+    </div>
+  );
 
   return (
     <div className="space-y-6">
-      <section className="rise panel flex flex-wrap items-center gap-6 p-6">
-        <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-bg2 text-5xl">{g.emblem}</div>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-3xl font-extrabold">{g.name}{g.tag && <span className="ml-2 text-lg text-mute">[{g.tag}]</span>}</h1>
-          <p className="mt-1 text-sm text-mute">Уровень {g.level} · {g.xp} опыта · основана {new Date(g.createdAt).toLocaleDateString('ru-RU')}</p>
-          {g.description && <p className="mt-2 text-sm">{g.description}</p>}
+      <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/gif,image/webp" className="hidden"
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setCrop({ kind: kindRef.current, file: f }); }} />
+      {crop && <ImageCropper file={crop.file} aspect={CROP[crop.kind].aspect} outW={CROP[crop.kind].w} outH={CROP[crop.kind].h} maxBytes={CROP[crop.kind].max} title={CROP[crop.kind].title}
+        busy={busy} onCancel={() => setCrop(null)} onSave={saveImage} />}
+
+      <section className="rise overflow-hidden rounded-2xl border border-line bg-card">
+        {/* баннер: при наведении у лидера появляется иконка загрузки */}
+        <div className="group relative h-40 sm:h-56" style={g.bannerVersion == null ? { background: `linear-gradient(120deg, ${c}55, #151220 70%)` } : undefined}>
+          {g.bannerVersion != null && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={guildImageUrl(g.name, 'banner', g.bannerVersion)} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          )}
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-card via-transparent to-transparent" aria-hidden />
+          {canManage && <HoverBtn kind="banner" label="Изменить баннер" className="right-3 top-3" />}
         </div>
-        <div className="grid grid-cols-3 gap-5 text-center">
-          <div><p className="text-2xl font-extrabold">{g.totals.games}</p><p className="text-xs text-mute">игр</p></div>
-          <div><p className="text-2xl font-extrabold">{g.totals.wins}</p><p className="text-xs text-mute">побед</p></div>
-          <div><p className="text-2xl font-extrabold">{g.totals.kills}</p><p className="text-xs text-mute">убийств</p></div>
+        <div className="relative flex flex-wrap items-end gap-5 px-6 pb-6">
+          <div className="group relative -mt-14 rounded-2xl bg-card p-1">
+            <GuildAvatar name={g.name} emblem={g.emblem} color={g.color} avatarVersion={g.avatarVersion} size={104} />
+            {canManage && <HoverBtn kind="avatar" label="Изменить аватар" className="inset-0 items-center justify-center rounded-2xl bg-black/40" />}
+          </div>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-3xl font-extrabold"><GuildLabel name={g.name} tag={g.tag} color={g.color} /></h1>
+            <p className="mt-1 text-sm text-mute">Уровень {g.level} · {g.xp} опыта · основана {new Date(g.createdAt).toLocaleDateString('ru-RU')}</p>
+          </div>
+          <div className="grid grid-cols-3 gap-5 text-center">
+            <div><p className="text-2xl font-extrabold">{g.totals.games}</p><p className="text-xs text-mute">игр</p></div>
+            <div><p className="text-2xl font-extrabold">{g.totals.wins}</p><p className="text-xs text-mute">побед</p></div>
+            <div><p className="text-2xl font-extrabold">{g.totals.kills}</p><p className="text-xs text-mute">убийств</p></div>
+          </div>
         </div>
       </section>
 
       {msg && <p role="status" className={`rounded-lg border px-3 py-2 text-sm ${msg.ok ? 'border-ok/40 bg-ok/10 text-ok' : 'border-err/40 bg-err/10 text-err'}`}>{msg.text}</p>}
+
+      {/* описание: цвет, размер, ссылки, списки, спойлеры (без картинок и видео) */}
+      {(g.description || canManage) && (
+        <section className="panel p-6">
+          <div className="mb-3 flex items-center justify-between"><h2 className="font-bold">О гильдии</h2>
+            {canManage && editDesc === null && <button className="btn btn-ghost !px-3 !py-1.5 !text-xs" onClick={() => setEditDesc(g.description)}>✎ Изменить описание</button>}</div>
+          {editDesc !== null ? (
+            <div className="space-y-3">
+              <Editor value={editDesc} onChange={setEditDesc} rows={8} media={false} max={2000} placeholder="Расскажите о гильдии: цели, правила, как вступить…" />
+              <div className="flex gap-2">
+                <button className="btn btn-primary !py-2" disabled={busy} onClick={async () => { await run('/guilds/mine', 'PUT', { description: editDesc, emblem: g.emblem }, 'Описание сохранено'); setEditDesc(null); }}>Сохранить</button>
+                <button className="btn btn-ghost !py-2" onClick={() => setEditDesc(null)}>Отмена</button>
+              </div>
+            </div>
+          ) : g.description ? <RichText text={g.description} media={false} /> : <p className="text-sm text-mute">Описание пока не добавлено.</p>}
+        </section>
+      )}
 
       {g.viewer?.invited && !my && (
         <div className="panel flex items-center gap-3 p-4"><span className="flex-1 text-sm">Вас пригласили в эту гильдию.</span>

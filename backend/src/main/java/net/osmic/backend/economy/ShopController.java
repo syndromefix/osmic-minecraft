@@ -55,4 +55,21 @@ public class ShopController {
                 .cacheControl(CacheControl.maxAge(java.time.Duration.ofMinutes(5)).cachePublic())
                 .header("X-Content-Type-Options", "nosniff").body(png);
     }
+
+    @GetMapping("/items/{code}/image")
+    public ResponseEntity<byte[]> itemImage(@PathVariable String code) {
+        Object[] img = shop.itemImage(code);
+        if (img == null) return ResponseEntity.notFound().build();
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(net.osmic.backend.media.ImageSupport.mime((String) img[1])))
+                .eTag("\"v" + img[2] + "\"")
+                .cacheControl(CacheControl.maxAge(java.time.Duration.ofMinutes(10)).cachePublic())
+                .header("X-Content-Type-Options", "nosniff").body((byte[]) img[0]);
+    }
+
+    @GetMapping("/buyouts")
+    public EconomyDtos.BuyoutOverview buyouts(HttpServletRequest req) { return shop.buyouts(viewers.require(req)); }
+
+    @PostMapping("/buyouts/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void buyout(@PathVariable long id, HttpServletRequest req) { shop.buyout(viewers.require(req), id); }
 }

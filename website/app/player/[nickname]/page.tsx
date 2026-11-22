@@ -5,8 +5,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, Brief, Page, Profile, Reaction } from '@/lib/api';
 import { useAccounts } from '@/lib/accounts';
 import { PlayerHead } from '@/components/PlayerHead';
-import { NickName, RankBadge, RankNick } from '@/components/NickName';
+import { NickName, RankBadge, RankNick, RankTitle } from '@/components/NickName';
 import { modeByCode } from '@/lib/modes';
+import { GuildLabel } from '@/components/GuildLabel';
+import { OverviewGuild } from '@/components/profile/OverviewGuild';
 import { StatsTab } from '@/components/profile/StatsTab';
 import { AchievementsTab } from '@/components/profile/AchievementsTab';
 import { MatchesTab } from '@/components/profile/MatchesTab';
@@ -66,6 +68,7 @@ export default function PlayerPage() {
             <h1 className="text-3xl font-extrabold"><RankNick nick={profile.nickname} rank={profile.rank} /></h1>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold">
               <RankBadge rank={profile.rank} />
+              {profile.guild && <Link href={`/guilds/${encodeURIComponent(profile.guild.name)}`} className="rounded-full border border-line bg-card2 px-2.5 py-1 hover:bg-line"><GuildLabel name={profile.guild.name} tag={profile.guild.tag} color={profile.guild.color} /></Link>}
               <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 ${profile.online ? 'bg-ok/15 text-ok' : 'bg-line text-mute'}`}>
                 <span className={`h-1.5 w-1.5 rounded-full ${profile.online ? 'bg-ok' : 'bg-mute'}`} />{profile.online ? (mode ? `В игре · ${mode}` : 'Онлайн') : 'Не в сети'}
               </span>
@@ -108,10 +111,15 @@ export default function PlayerPage() {
 
       {tab === 'overview' && (
         <section className="grid gap-4 md:grid-cols-3">
-          <Stat label="Ранг" value={<RankBadge rank={profile.rank} className="!px-3 !py-1.5 !text-base" />} />
+          <div className="panel flex flex-col justify-center p-6 md:col-span-2">
+            <p className="mb-4 text-xs font-semibold uppercase tracking-[0.16em] text-mute">Ранг</p>
+            <RankTitle rank={profile.rank} />
+          </div>
+          <OverviewGuild nickname={profile.nickname} />
           <Stat label="Друзей" value={profile.friendsVisible && profile.friendsCount != null ? String(profile.friendsCount) : 'скрыто'} />
           <Stat label="Рейтинг профиля" value={String(profile.likes - profile.dislikes)} />
-          <div className="panel p-5 md:col-span-3 text-sm text-mute">Подробности — на вкладках выше: статистика, достижения, матчи, активность, гильдия и наказания.</div>
+          <Stat label="Регистрация" value={fmt(profile.registeredAt)} />
+          <div className="panel p-5 text-sm text-mute md:col-span-3">Подробности — на вкладках выше: статистика, достижения, матчи, активность, гильдия и наказания.</div>
         </section>
       )}
       {tab === 'stats' && <StatsTab nickname={profile.nickname} token={token} />}

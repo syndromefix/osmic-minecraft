@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useAccounts } from '@/lib/accounts';
 import { PlayerHead } from './PlayerHead';
 import { RankNick } from './NickName';
-import { Orbit } from './Orbit';
 
 export function AccountSwitcher() {
   const { ready, accounts, active, switchTo, signOut } = useAccounts();
@@ -34,7 +33,7 @@ export function AccountSwitcher() {
         className="flex items-center gap-2 rounded-xl border border-line bg-card px-2.5 py-1.5 transition hover:bg-card2">
         <PlayerHead nick={active.me.nickname} skinVersion={active.me.skinVersion} size={28} />
         <span className="hidden text-sm font-semibold sm:inline"><RankNick nick={active.me.nickname} rank={active.me.rank} /></span>
-        <span className="hidden text-xs font-semibold text-sky sm:inline"><Orbit amount={active.me.orbitBalance} size={14} /></span><span className="text-mute">▾</span>
+        <span className="text-mute">▾</span>
       </button>
       {open && (
         <div className="rise absolute right-0 z-50 mt-2 w-80 max-w-[90vw] panel p-2 shadow-xl shadow-black/40">

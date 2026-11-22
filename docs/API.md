@@ -36,3 +36,20 @@ ORBIT: GET /me/orbit/transactions?page= · GET /payments/packages · POST /payme
 Уведомления: GET /me/notifications?page= · GET /me/notifications/count · POST /me/notifications/read-all · POST /me/notifications/{id}/read
 Форум: GET /forum · /forum/boards/{id}?page= · /forum/topics/{id}?page= · POST /forum/boards/{id}/topics · POST /forum/topics/{id}/posts · PUT|DELETE /forum/posts/{id} · POST /forum/posts/{id}/react | report · POST|DELETE /forum/topics/{id}/subscribe · GET|PUT /forum/drafts · DELETE /forum/drafts/{id} · модерация: POST /forum/topics/{id}/pin | close | move, DELETE /forum/topics/{id}, POST /forum/users/{nick}/warn | block, DELETE /forum/users/{nick}/block
 Внутренний API игровых серверов: docs/INTERNAL_API.md. Админ-API (`/admin/*`, `/admin/me`): docs/ADMIN.md.
+
+## Правки владельца (V11)
+Магазин: GET /shop/items/{code}/image (картинка предмета) · GET /shop/buyouts · POST /shop/buyouts/{id} (выкуп бана/мута за ORBIT) · в `GET /shop/items` добавлены `imageVersion`, `imageAnimated`; в `GET /shop/privileges` флаг `current` не ставится персоналу.
+Гильдии: GET /guilds?query=&sort=level|members|wins|new|name&dir=asc|desc&minMembers=&minLevel=&page= · GET /guilds/{name}/avatar | banner · PUT|DELETE /guilds/mine/avatar | banner (multipart `file`, только лидер). `POST /guilds` (создание) УДАЛЁН: гильдии создаются через внутренний API.
+Безопасность: POST /auth/forgot-password {email} · POST /auth/reset-password {email, code, password} · POST /me/security/password {currentPassword, newPassword} · POST /me/security/email {newEmail, password} · POST /me/security/email/confirm {code}
+Прочее: GET /search?q= · GET /team · GET /home/highlights
+Админ: PUT|DELETE /admin/shop/items/{code}/image · в POST /admin/punishments поле `noBuyout`.
+Внутренний API: POST/PUT/DELETE /internal/guilds…, см. INTERNAL_API.md.
+Коды ошибок: invalid_image, no_buyout, buyout_disabled, bad_color, bad_password, bad_email.
+
+## Правки владельца (V12)
+Плащ: GET /me/cape → {price, unlocked, hasCape, version} · POST /me/cape/purchase · PUT /me/cape (multipart `file`, PNG 64×32) · DELETE /me/cape · GET /players/{nick}/cape (PNG)
+Магазин: GET /shop/buyouts → {unbanCost, unbanEnabled, unmuteCost, unmuteEnabled, items[]} · POST /shop/buyouts/{id}
+Форум: POST /forum/images (multipart `file`, до 2 МБ) → {url} · GET /forum/images/{id}
+Главная: GET /home/highlights теперь возвращает только topPlayers и topGuilds.
+Гильдии: PUT /guilds/mine {description (до 2000, BBCode без картинок), emblem}; ответы содержат avatarVersion у PlayerGuild.
+Настройки (админ): unban_enabled, unmute_enabled (0/1), cape_price.

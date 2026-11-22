@@ -49,6 +49,7 @@ export default function LoginPage() {
         {error && <p role="alert" className="rounded-lg border border-err/40 bg-err/10 px-3 py-2 text-sm text-err">{error}</p>}
         {needVerify && <Link href={`/register?verify=${encodeURIComponent(email)}`} className="block text-sm text-sky hover:underline">Ввести код подтверждения</Link>}
         <button className="btn btn-primary w-full" disabled={busy || !email || !password}>{busy ? 'Входим…' : 'Войти'}</button>
+        <p className="text-center text-sm"><Link href="/forgot-password" className="text-mute hover:text-sky hover:underline">Забыли пароль?</Link></p>
         <p className="text-center text-sm text-mute">Нет аккаунта? <Link href="/register" className="text-sky hover:underline">Зарегистрироваться</Link></p>
       </form>
     </div>

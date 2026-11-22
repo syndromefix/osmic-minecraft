@@ -22,8 +22,8 @@ spring:
       mail.smtp.starttls.enable: ${MAIL_STARTTLS:false}
   servlet:
     multipart:
-      max-file-size: 100KB
-      max-request-size: 200KB
+      max-file-size: 3MB          # скины/плащи ограничены в коде (64 КБ); картинки форума до 2 МБ, баннеры гильдий до 1 МБ
+      max-request-size: 4MB
 management:
   endpoints:
     web:

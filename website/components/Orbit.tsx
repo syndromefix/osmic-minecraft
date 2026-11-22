@@ -13,7 +13,7 @@ export function OrbitIcon({ size = 16 }: { size?: number }) {
 /** Сумма + значок валюты. size — высота значка в пикселях. */
 export function Orbit({ amount, size = 16, className = '' }: { amount: number | string; size?: number; className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-1 whitespace-nowrap ${className}`}>
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap font-semibold text-orbit ${className}`}>
       <span className="tabular-nums">{amount}</span>
       <span style={{ height: size, display: 'inline-flex', alignItems: 'center' }} className="[&_img]:h-full [&_img]:w-auto">
         <OrbitIcon size={size} />
