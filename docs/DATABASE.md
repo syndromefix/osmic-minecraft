@@ -1,4 +1,6 @@
-# База данных (миграция V1)
+# База данных
+
+## Миграция V1
 privileges · accounts (уникальные lower(email), lower(nickname); orbit_balance >= 0) · email_verification_codes (HMAC) · sessions (SHA-256 токена) · orbit_transactions (idempotency_key UNIQUE) · audit_log.
 Файл: backend/src/main/resources/db/migration/V1__accounts_core.sql
 

@@ -1,8 +1,11 @@
-# Архитектура (актуально для Фазы 1)
+# Архитектура
 Монорепо. Единый backend (Spring Boot, модульный монолит, пакет на модуль: auth, далее accounts, profiles, economy…) — единственный источник правды для сайта, лаунчера и игровых серверов. Клиенты общаются только через REST (/api/v1) и позже WebSocket.
 - PostgreSQL — данные; Flyway — миграции (изменения схемы только новыми V-файлами).
-- Redis — rate limit; позже онлайн и кэш лидербордов.
+- Redis — rate limit, онлайн режимов и игроков (ключи с TTL пишут игровые серверы); позже кэш лидербордов.
 - Аккаунты независимы: нет сущности «владелец»; переключение аккаунтов = клиент хранит несколько токенов.
 - ID внутренние (UUID), в ответах API для пользователей не отдаются.
 - ORBIT: только серверные изменения баланса + журнал orbit_transactions с уникальным idempotency_key.
-Планируется: website (Next.js), launcher (Tauri 2), core (Paper), proxy (Velocity) — см. PROJECT_STATUS.md.
+- website (Next.js 14) — сайт; ходит в backend через `/api` (rewrites Next), CORS не нужен.
+- Игровые серверы общаются с backend через внутренний API с ключом `X-Osmic-Server-Key` (docs/INTERNAL_API.md).
+
+Планируется: proxy (Velocity), core (Paper 1.21.1), launcher (Tauri 2), клиентский мод (Fabric 1.21.1) — см. ROADMAP.md.
