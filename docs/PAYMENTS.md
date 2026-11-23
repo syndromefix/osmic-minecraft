@@ -29,8 +29,9 @@
   и `idempotency_key = payment:<id заказа>`).
 - `status: "failed"` помечает заказ неуспешным.
 
-## Начислить ORBIT вручную (только разработка)
-Админ-панели ещё нет. Запись в журнал делается вместе с изменением баланса:
-```powershell
+## Начислить ORBIT вручную
+Обычно — в админ-панели (право `players.orbit`, docs/ADMIN.md): действие попадёт в журнал аудита.
+Для разработки через SQL (запись в журнал ORBIT делается вместе с изменением баланса):
+```bash
 docker compose exec postgres psql -U osmic -d osmic -c "WITH u AS (UPDATE accounts SET orbit_balance=orbit_balance+1000 WHERE lower(nickname)=lower('Tester') RETURNING id, orbit_balance) INSERT INTO orbit_transactions (account_id, amount, balance_after, kind, idempotency_key) SELECT id, 1000, orbit_balance, 'admin_grant', 'dev-' || gen_random_uuid() FROM u;"
 ```

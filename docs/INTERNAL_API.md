@@ -1,6 +1,6 @@
 # Внутренний API для игровых серверов
 
-Нужен OSMIC Core, Velocity и другим серверным компонентам (Фаза 5+). Данные из него формируют **реальную** статистику, матчи, достижения, лидерборды, онлайн и проверку наказаний на сайте.
+Нужен OSMIC Core, Velocity и другим серверным компонентам (Фаза B и дальше). Данные из него формируют **реальную** статистику, матчи, достижения, лидерборды, онлайн и проверку наказаний на сайте.
 
 **Защита.** Каждый запрос с заголовком `X-Osmic-Server-Key: <OSMIC_SERVER_API_KEY из .env>` (минимум 32 символа). Пока ключ не задан, эндпоинты отвечают 503. Эндпоинты `/api/v1/internal/*` закрыты nginx для интернета; игровые серверы ходят на backend по внутреннему адресу (в Docker-сети `http://backend:8080`, с хоста разработки `http://localhost:8080`). Ключ не хранится в клиентах (лаунчер, сайт).
 
@@ -68,5 +68,17 @@ $b = @{ leader = "Tester"; name = "Red Wolves"; tag = "RED"; color = "red"; embl
 Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/v1/internal/guilds -Headers $h -ContentType "application/json; charset=utf-8" -Body $b
 ```
 Откройте `/guilds`: название и тег красные.
+
+То же на Linux (bash):
+```bash
+KEY=ВАШ_КЛЮЧ_ИЗ_ENV
+API=http://localhost:8080/api/v1/internal
+curl -X POST $API/matches -H "X-Osmic-Server-Key: $KEY" -H 'Content-Type: application/json' \
+  -d '{"externalId":"test-001","mode":"bedwars","durationSeconds":600,"players":[{"nickname":"Tester","result":"win","kills":5,"deaths":1,"place":1,"extra":{"beds_broken":2}}]}'
+curl -X POST $API/online -H "X-Osmic-Server-Key: $KEY" -H 'Content-Type: application/json' -d '{"mode":"bedwars","count":12}'
+curl -X POST $API/presence -H "X-Osmic-Server-Key: $KEY" -H 'Content-Type: application/json' -d '{"nickname":"Tester","online":true,"mode":"bedwars"}'
+curl -X POST $API/guilds -H "X-Osmic-Server-Key: $KEY" -H 'Content-Type: application/json' \
+  -d '{"leader":"Tester","name":"Red Wolves","tag":"RED","color":"red","emblem":"🐺"}'
+```
 
 Снятие бана/мута (в том числе выкупленного игроком за ORBIT) видно в `GET /api/v1/internal/punishments/active`: наказание пропадает из списка активных.
