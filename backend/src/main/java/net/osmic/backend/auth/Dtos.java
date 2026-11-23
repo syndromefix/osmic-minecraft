@@ -9,8 +9,11 @@ import java.time.Instant;
 public final class Dtos {
     private Dtos() {}
 
+    /** Почта с доменом и зоной (test@gmail.com, но не test@gmail). Зона: буквы (в т. ч. кириллица) или punycode xn--. */
+    public static final String EMAIL_REGEX = "^[^@\\s]{1,64}@(?:[\\p{L}\\p{N}-]+\\.)+(?:\\p{L}{2,}|xn--[\\p{L}\\p{N}-]+)$";
+
     public record RegisterRequest(
-            @NotBlank @Email @Size(max = 254) String email,
+            @NotBlank @Email @Pattern(regexp = EMAIL_REGEX, message = "Некорректный адрес почты") @Size(max = 254) String email,
             @NotBlank @Size(min = 8, max = 72, message = "Пароль: от 8 до 72 символов") String password,
             @NotBlank @Pattern(regexp = "^[A-Za-z0-9_]{3,16}$",
                     message = "Никнейм: 3-16 символов, латиница, цифры, _") String nickname) {}

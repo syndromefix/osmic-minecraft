@@ -13,6 +13,7 @@ import { Orbit } from '@/components/Orbit';
 import { NicknameForm } from '@/components/cabinet/NicknameForm';
 import { SecurityForm } from '@/components/cabinet/SecurityForm';
 import { OrbitHistory } from '@/components/cabinet/OrbitHistory';
+import { MyItems } from '@/components/cabinet/MyItems';
 
 export default function Cabinet() {
   const router = useRouter();
@@ -46,6 +47,7 @@ export default function Cabinet() {
           <StatusForm />
           <NicknameForm />
           <SkinUpload />
+          <MyItems />
           <div className="panel p-6">
             <h2 className="font-bold">Аккаунт</h2>
             <dl className="mt-3 space-y-2 text-sm">
