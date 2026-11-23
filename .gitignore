@@ -6,3 +6,10 @@ node_modules/
 target/
 .idea/
 .next/
+# IDE
+.vscode/
+.settings/
+.project
+.classpath
+.factorypath
+*.iml
