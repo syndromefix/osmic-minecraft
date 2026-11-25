@@ -3,7 +3,7 @@ import { ReactNode, useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 
 export type Row = Record<string, any>;
-export type FieldDef = { key: string; label: string; type?: 'text' | 'number' | 'checkbox' | 'textarea' | 'select' | 'datetime'; options?: [string, string][]; placeholder?: string; readOnly?: boolean };
+export type FieldDef = { key: string; label: string; type?: 'text' | 'number' | 'checkbox' | 'textarea' | 'select' | 'datetime' | 'color'; options?: [string, string][]; placeholder?: string; readOnly?: boolean };
 
 /** Загрузка списка из админ-API с перезагрузкой. */
 export function useRes<T = Row[]>(token: string, path: string | null) {
@@ -33,16 +33,16 @@ export function useAction(token: string) {
 }
 
 export function Msg({ msg }: { msg: { ok: boolean; text: string } | null }) {
-  return msg ? <p role="status" className={`rounded-lg border px-3 py-2 text-sm ${msg.ok ? 'border-ok/40 bg-ok/10 text-ok' : 'border-err/40 bg-err/10 text-err'}`}>{msg.text}</p> : null;
+  return msg ? <p role="status" className={`rounded-xl border px-3.5 py-2.5 text-sm ${msg.ok ? 'border-ok/30 bg-ok/10 text-ok' : 'border-err/30 bg-err/10 text-err'}`}>{msg.text}</p> : null;
 }
 
 export function Card({ title, children, right }: { title: string; children: ReactNode; right?: ReactNode }) {
-  return <section className="panel space-y-3 p-4"><div className="flex items-center justify-between gap-3"><h3 className="font-bold">{title}</h3>{right}</div>{children}</section>;
+  return <section className="panel space-y-4 p-5"><div className="flex items-center justify-between gap-3"><h3 className="text-base font-extrabold tracking-tight">{title}</h3>{right}</div>{children}</section>;
 }
 
 export function Loading({ error, data }: { error: string; data: unknown }) {
   if (error) return <p className="text-sm text-err">{error}</p>;
-  if (!data) return <div className="h-20 animate-pulse rounded-lg bg-card2" />;
+  if (!data) return <div className="h-20 animate-pulse rounded-xl bg-white/[0.05]" />;
   return null;
 }
 
@@ -59,9 +59,9 @@ export function Table({ cols, rows, actions }: { cols: [string, string][]; rows:
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-xs">
-        <thead><tr className="text-mute">{cols.map(([, l]) => <th key={l} className="whitespace-nowrap px-2 py-1.5 font-medium">{l}</th>)}{actions && <th />}</tr></thead>
-        <tbody className="divide-y divide-line">{rows.map((r, i) => (
-          <tr key={i} className="align-top hover:bg-card2/50">{cols.map(([k]) => <td key={k} className="max-w-[18rem] break-words px-2 py-1.5">{fmt(r[k])}</td>)}{actions && <td className="whitespace-nowrap px-2 py-1.5 text-right">{actions(r)}</td>}</tr>
+        <thead><tr className="border-b border-white/[0.08] text-[11px] uppercase tracking-wider text-mute">{cols.map(([, l]) => <th key={l} className="whitespace-nowrap px-2.5 py-2 font-semibold">{l}</th>)}{actions && <th />}</tr></thead>
+        <tbody className="divide-y divide-white/[0.06]">{rows.map((r, i) => (
+          <tr key={i} className="align-top transition hover:bg-white/[0.04]">{cols.map(([k]) => <td key={k} className="max-w-[18rem] break-words px-2.5 py-2">{fmt(r[k])}</td>)}{actions && <td className="whitespace-nowrap px-2 py-1.5 text-right">{actions(r)}</td>}</tr>
         ))}</tbody>
       </table>
     </div>
@@ -96,8 +96,13 @@ export function FormBox({ fields, initial, submitLabel, onSubmit, onCancel, busy
           {f.type === 'checkbox' ? (
             <span className="flex items-center gap-2 pt-5"><input type="checkbox" className="h-4 w-4 accent-[#8B5CF6]" checked={!!v[f.key]} onChange={(e) => set(f.key, e.target.checked)} />{f.label}</span>
           ) : (<>
-            <span className="mb-1 block text-mute">{f.label}</span>
+            <span className="mb-1.5 block font-medium text-mute">{f.label}</span>
             {f.type === 'textarea' ? <textarea className="input min-h-[5rem]" value={v[f.key] ?? ''} placeholder={f.placeholder} onChange={(e) => set(f.key, e.target.value)} />
+              : f.type === 'color' ? (
+                <span className="flex items-center gap-2">
+                  <input type="color" aria-label={f.label} className="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-white/10 bg-transparent p-1" value={/^#[0-9a-fA-F]{6}$/.test(v[f.key] ?? '') ? v[f.key] : '#8B5CF6'} onChange={(e) => set(f.key, e.target.value.toUpperCase())} />
+                  <input className="input font-mono" maxLength={7} value={v[f.key] ?? ''} placeholder="#RRGGBB" onChange={(e) => set(f.key, e.target.value)} />
+                </span>)
               : f.type === 'select' ? <select className="input" value={v[f.key] ?? ''} onChange={(e) => set(f.key, e.target.value)}><option value="">—</option>{f.options?.map(([val, l]) => <option key={val} value={val}>{l}</option>)}</select>
               : <input className="input" type={f.type === 'number' ? 'number' : f.type === 'datetime' ? 'datetime-local' : 'text'} readOnly={f.readOnly} disabled={f.readOnly}
                   value={v[f.key] ?? ''} placeholder={f.placeholder} onChange={(e) => set(f.key, e.target.value)} />}

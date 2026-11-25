@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, ShopItem } from '@/lib/api';
 import { useAccounts } from '@/lib/accounts';
 import { ItemArt } from '../ItemArt';
+import { CardTitle } from '../ui';
+import { SparkIcon } from '../Icons';
 
 const TYPE: Record<string, string> = { pet: 'Питомец', wings: 'Крылья', aura: 'Аура', hands: 'Руки', legs: 'Ноги', head: 'Голова', effect: 'Эффект' };
 
@@ -37,15 +39,15 @@ export function MyItems() {
   if (!active) return null;
   return (
     <div className="panel space-y-3 p-6">
-      <h2 className="font-bold">Мои предметы</h2>
-      {!items && !msg && <div className="h-24 animate-pulse rounded-lg bg-card2" />}
+      <CardTitle icon={<SparkIcon size={18} />}>Мои предметы</CardTitle>
+      {!items && !msg && <div className="h-24 animate-pulse rounded-xl bg-white/[0.05]" />}
       {items && items.length === 0 && (
         <p className="text-sm text-mute">Вы ещё ничего не купили. <Link href="/shop" className="text-sky hover:underline">Открыть магазин →</Link></p>
       )}
       {items && items.length > 0 && (
         <ul className="space-y-2">
           {items.map((i) => (
-            <li key={i.code} className="flex items-center gap-3 rounded-xl bg-bg2 p-2">
+            <li key={i.code} className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.03] p-2.5">
               <ItemArt item={i} size={48} />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">{i.name}</p>

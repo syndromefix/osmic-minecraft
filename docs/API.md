@@ -24,7 +24,7 @@ GET /me/friends · POST /friends/requests/{nick} · POST /friends/requests/{nick
 Игроки: `GET /players?query=&rank=&page=&size=` (фильтр по коду ранга: привилегии и должности). В ответах вместо `privilege` теперь `rank`: `{code, name, kind: privilege|staff, colorFrom, colorVia, colorTo, nickColor}`. История реакций возвращает `nickColor` (название ранга не раскрывается).
 Магазин: GET /shop/items?type= (токен необязателен) · POST /shop/items/{code}/purchase | equip | unequip (Bearer)
 ORBIT: GET /me/orbit/transactions?page= · GET /payments/packages · POST /payments/orders {packageCode} (503, пока нет провайдера) · POST /payments/webhook (подпись, см. PAYMENTS.md)
-Ник: GET /me/nickname-change · POST /me/nickname-change {nickname}
+Ник: GET /me/nickname-change (cost, cooldownDays, nextChangeAt, previous[]) · POST /me/nickname-change {nickname}. Возврат к прежнему нику из previous бесплатен и без кулдауна.
 Коды ошибок: insufficient_funds (402), already_owned, not_owned, duplicate_operation, cooldown, nickname_taken, same_nickname, invalid_nickname, payments_not_configured (503), bad_signature, mismatch.
 
 ## Фаза 4.5: публичные
@@ -53,3 +53,8 @@ ORBIT: GET /me/orbit/transactions?page= · GET /payments/packages · POST /payme
 Главная: GET /home/highlights теперь возвращает только topPlayers и topGuilds.
 Гильдии: PUT /guilds/mine {description (до 2000, BBCode без картинок), emblem}; ответы содержат avatarVersion у PlayerGuild.
 Настройки (админ): unban_enabled, unmute_enabled (0/1), cape_price.
+
+## Соцсети и привилегии (V14)
+Соцсети: `GET /me/socials` → `{vk, telegram}` (имена профилей, пустая строка = не привязано) · `PUT /me/socials {vk, telegram}` (имя, `@имя` или ссылка; пусто = отвязать; 400 `bad_social` при неверном формате, 409 `social_taken`, если профиль привязан к другому аккаунту). В `GET /players/{nick}` добавлено поле `socials: [{network: "vk"|"telegram", handle, url}]`.
+Админка: `POST /admin/shop/privileges {code, name, weight?, priceOrbit?, colorFrom?, colorVia?, colorTo?, nickColor?, description?}` (право `shop.manage`; 409 `exists`, если код занят) · `PUT /admin/shop/privileges/{code}` теперь принимает также `name` и цвета · в `GET /admin/shop/privileges` добавлены цвета.
+Косметические предметы убраны из интерфейса сайта и админ-панели; эндпоинты `/shop/items*` и `/admin/shop/items*` остаются в API для будущего использования.

@@ -8,6 +8,9 @@ import { PlayerHead } from '@/components/PlayerHead';
 import { NickName, RankBadge, RankNick, RankTitle } from '@/components/NickName';
 import { modeByCode } from '@/lib/modes';
 import { GuildLabel } from '@/components/GuildLabel';
+import { FriendsIcon, ThumbDownIcon, ThumbUpIcon } from '@/components/Icons';
+import { EmptyState } from '@/components/ui';
+import { SocialButtons } from '@/components/Socials';
 import { OverviewGuild } from '@/components/profile/OverviewGuild';
 import { StatsTab } from '@/components/profile/StatsTab';
 import { AchievementsTab } from '@/components/profile/AchievementsTab';
@@ -52,7 +55,7 @@ export default function PlayerPage() {
   }
 
   if (!ready || loading) return <div className="panel h-56 animate-pulse" />;
-  if (notFound) return <div className="panel p-8 text-center"><h1 className="text-2xl font-bold">Игрок не найден</h1><Link href="/players" className="btn btn-ghost mt-4">К списку игроков</Link></div>;
+  if (notFound) return <div className="panel p-10 text-center"><h1 className="text-2xl font-black">Игрок не найден</h1><Link href="/players" className="btn btn-ghost mt-4">К списку игроков</Link></div>;
   if (error || !profile) return <div className="panel p-8 text-center text-err">{error || 'Не удалось загрузить профиль'} <button onClick={load} className="btn btn-ghost ml-3">Повторить</button></div>;
 
   const v = profile.viewer;
@@ -61,29 +64,29 @@ export default function PlayerPage() {
 
   return (
     <div className="space-y-6">
-      <section className="rise panel p-6">
+      <section className="rise panel relative isolate overflow-hidden p-6 sm:p-8">
+        <div aria-hidden className="absolute -right-24 -top-24 -z-10 h-72 w-72 rounded-full bg-accent/20 blur-3xl" />
         <div className="flex flex-wrap items-center gap-6">
-          <PlayerHead nick={profile.nickname} skinVersion={profile.skinVersion} size={96} />
+          <PlayerHead nick={profile.nickname} skinVersion={profile.skinVersion} size={96} online={profile.online}
+            title={profile.online ? (mode ? `В игре · ${mode}` : 'В сети') : 'Не в сети'} />
           <div className="min-w-0 flex-1">
-            <h1 className="text-3xl font-extrabold"><RankNick nick={profile.nickname} rank={profile.rank} /></h1>
+            <h1 className="text-3xl font-black tracking-tight sm:text-4xl"><RankNick nick={profile.nickname} rank={profile.rank} /></h1>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold">
               <RankBadge rank={profile.rank} />
-              {profile.guild && <Link href={`/guilds/${encodeURIComponent(profile.guild.name)}`} className="rounded-full border border-line bg-card2 px-2.5 py-1 hover:bg-line"><GuildLabel name={profile.guild.name} tag={profile.guild.tag} color={profile.guild.color} /></Link>}
-              <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 ${profile.online ? 'bg-ok/15 text-ok' : 'bg-line text-mute'}`}>
-                <span className={`h-1.5 w-1.5 rounded-full ${profile.online ? 'bg-ok' : 'bg-mute'}`} />{profile.online ? (mode ? `В игре · ${mode}` : 'Онлайн') : 'Не в сети'}
-              </span>
+              {profile.guild && <Link href={`/guilds/${encodeURIComponent(profile.guild.name)}`} className="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 transition hover:bg-white/[0.1]"><GuildLabel name={profile.guild.name} tag={profile.guild.tag} color={profile.guild.color} /></Link>}
             </div>
-            {profile.statusText && <p className="mt-3 text-sm text-mute">«{profile.statusText}»</p>}
+            {profile.statusText && <p className="mt-3 text-sm text-mute">{profile.statusText}</p>}
             <p className="mt-2 text-xs text-mute">Дата регистрации: {fmt(profile.registeredAt)}</p>
+            <SocialButtons links={profile.socials ?? []} />
           </div>
           <div className="flex flex-col items-end gap-3">
             <div className="flex gap-2">
               <button disabled={!token || v?.isSelf || busy} title={!token ? 'Войдите, чтобы оценить' : undefined}
                 onClick={() => run(() => api(`/players/${nick}/reaction`, { token, body: { value: v?.myReaction === 1 ? 0 : 1 } }))}
-                className={`btn ${v?.myReaction === 1 ? 'btn-primary' : 'btn-ghost'} !px-4`}>👍 {profile.likes}</button>
+                aria-label="Лайк" className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold tabular-nums transition disabled:cursor-not-allowed disabled:opacity-50 ${v?.myReaction === 1 ? 'border-ok/50 bg-ok/10 text-ok' : 'border-white/10 text-mute enabled:hover:bg-white/[0.06] enabled:hover:text-ink'}`}><ThumbUpIcon size={17} fill={v?.myReaction === 1 ? 'currentColor' : 'none'} fillOpacity={0.22} />{profile.likes}</button>
               <button disabled={!token || v?.isSelf || busy} title={!token ? 'Войдите, чтобы оценить' : undefined}
                 onClick={() => run(() => api(`/players/${nick}/reaction`, { token, body: { value: v?.myReaction === -1 ? 0 : -1 } }))}
-                className={`btn ${v?.myReaction === -1 ? 'bg-err text-white' : 'btn-ghost'} !px-4`}>👎 {profile.dislikes}</button>
+                aria-label="Дизлайк" className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold tabular-nums transition disabled:cursor-not-allowed disabled:opacity-50 ${v?.myReaction === -1 ? 'border-err/50 bg-err/10 text-err' : 'border-white/10 text-mute enabled:hover:bg-white/[0.06] enabled:hover:text-ink'}`}><ThumbDownIcon size={17} fill={v?.myReaction === -1 ? 'currentColor' : 'none'} fillOpacity={0.22} />{profile.dislikes}</button>
             </div>
             {!token && <Link href="/login" className="btn btn-primary">Войти, чтобы добавить в друзья</Link>}
             {token && v?.isSelf && <Link href="/cabinet" className="btn btn-ghost">Настройки профиля</Link>}
@@ -99,27 +102,27 @@ export default function PlayerPage() {
             )}
           </div>
         </div>
-        {actionError && <p role="alert" className="mt-4 rounded-lg border border-err/40 bg-err/10 px-3 py-2 text-sm text-err">{actionError}</p>}
+        {actionError && <p role="alert" className="mt-4 rounded-xl border border-err/30 bg-err/10 px-3.5 py-2.5 text-sm text-err">{actionError}</p>}
       </section>
 
-      <nav className="flex flex-wrap gap-2">
+      <nav className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" aria-label="Разделы профиля">
         {TABS.map(([k, label]) => (
-          <button key={k} onClick={() => setTab(k)}
-            className={`rounded-lg border px-4 py-2 text-sm transition ${tab === k ? 'border-accent bg-accent/15' : 'border-line text-mute hover:bg-card'}`}>{label}</button>
+          <button key={k} onClick={() => setTab(k)} aria-current={tab === k ? 'page' : undefined}
+            className={`shrink-0 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium transition ${tab === k ? 'border-accent/70 bg-accent/20 text-ink shadow-[0_0_22px_-8px_rgba(139,92,246,.9)]' : 'border-white/10 text-mute hover:bg-white/[0.06] hover:text-ink'}`}>{label}</button>
         ))}
       </nav>
 
       {tab === 'overview' && (
-        <section className="grid gap-4 md:grid-cols-3">
+        <section className="grid gap-5 md:grid-cols-3">
           <div className="panel flex flex-col justify-center p-6 md:col-span-2">
-            <p className="mb-4 text-xs font-semibold uppercase tracking-[0.16em] text-mute">Ранг</p>
+            <p className="card-sub mb-4">Ранг</p>
             <RankTitle rank={profile.rank} />
           </div>
           <OverviewGuild nickname={profile.nickname} />
           <Stat label="Друзей" value={profile.friendsVisible && profile.friendsCount != null ? String(profile.friendsCount) : 'скрыто'} />
           <Stat label="Рейтинг профиля" value={String(profile.likes - profile.dislikes)} />
           <Stat label="Регистрация" value={fmt(profile.registeredAt)} />
-          <div className="panel p-5 text-sm text-mute md:col-span-3">Подробности — на вкладках выше: статистика, достижения, матчи, активность, гильдия и наказания.</div>
+          <p className="px-1 text-sm text-mute md:col-span-3">Подробности — на вкладках выше: статистика, достижения, матчи, активность, гильдия и наказания.</p>
         </section>
       )}
       {tab === 'stats' && <StatsTab nickname={profile.nickname} token={token} />}
@@ -135,7 +138,7 @@ export default function PlayerPage() {
 }
 
 function Stat({ label, value }: { label: string; value: React.ReactNode }) {
-  return <div className="panel p-5"><p className="text-xs text-mute">{label}</p><div className="mt-1 text-2xl font-extrabold">{value}</div></div>;
+  return <div className="panel p-5"><p className="text-xs text-mute">{label}</p><div className="mt-1 text-2xl font-black tracking-tight">{value}</div></div>;
 }
 
 function FriendsTab({ nickname, token }: { nickname: string; token?: string }) {
@@ -146,14 +149,14 @@ function FriendsTab({ nickname, token }: { nickname: string; token?: string }) {
   }, [nickname, token]);
   if (error) return <div className="panel p-6 text-sm text-mute">{error}</div>;
   if (!list) return <div className="panel h-32 animate-pulse" />;
-  if (list.length === 0) return <div className="panel p-6 text-sm text-mute">Пока нет друзей.</div>;
+  if (list.length === 0) return <EmptyState icon={<FriendsIcon size={22} />} title="Пока нет друзей" />;
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {list.map((f) => (
-        <Link key={f.nickname} href={`/player/${f.nickname}`} className="panel flex items-center gap-3 p-3 transition hover:border-accent/60">
-          <PlayerHead nick={f.nickname} skinVersion={f.skinVersion} size={40} />
+        <Link key={f.nickname} href={`/player/${f.nickname}`} className="panel panel-hover flex items-center gap-3 p-3.5">
+          <PlayerHead nick={f.nickname} skinVersion={f.skinVersion} size={44} online={f.online} />
           <div className="min-w-0"><p className="truncate font-semibold"><RankNick nick={f.nickname} rank={f.rank} /></p>
-            <p className="text-xs text-mute">{f.online ? 'Онлайн' : 'Не в сети'}</p></div>
+            <p className="text-xs text-mute">{f.rank.name}</p></div>
         </Link>
       ))}
     </div>
@@ -169,15 +172,15 @@ function ReactionsTab({ nickname, refreshKey }: { nickname: string; refreshKey: 
   }, [nickname, page, refreshKey]);
   if (error) return <div className="panel p-6 text-sm text-err">{error}</div>;
   if (!data) return <div className="panel h-32 animate-pulse" />;
-  if (data.items.length === 0) return <div className="panel p-6 text-sm text-mute">Оценок пока нет.</div>;
+  if (data.items.length === 0) return <EmptyState icon={<ThumbUpIcon size={22} />} title="Оценок пока нет" />;
   const pages = Math.ceil(data.total / data.size);
   return (
-    <div className="panel divide-y divide-line">
+    <div className="panel divide-y divide-white/[0.06]">
       {data.items.map((r) => (
-        <Link key={r.nickname} href={`/player/${r.nickname}`} className="flex items-center gap-3 p-3 hover:bg-card2">
+        <Link key={r.nickname} href={`/player/${r.nickname}`} className="flex items-center gap-3 p-3 transition hover:bg-white/[0.04]">
           <PlayerHead nick={r.nickname} skinVersion={r.skinVersion} size={36} />
           <NickName nick={r.nickname} color={r.nickColor} className="flex-1 font-semibold" />
-          <span className={r.value === 1 ? 'text-ok' : 'text-err'}>{r.value === 1 ? '👍 лайк' : '👎 дизлайк'}</span>
+          <span className={`inline-flex items-center gap-1.5 text-sm ${r.value === 1 ? 'text-ok' : 'text-err'}`}>{r.value === 1 ? <ThumbUpIcon size={16} /> : <ThumbDownIcon size={16} />}{r.value === 1 ? 'лайк' : 'дизлайк'}</span>
           <span className="text-xs text-mute">{fmt(r.at)}</span>
         </Link>
       ))}

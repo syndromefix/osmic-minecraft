@@ -49,7 +49,11 @@ docker compose exec postgres psql -U osmic -d osmic -c "UPDATE accounts SET staf
 Цвета (градиент ранга из 3 цветов и цвет ника) хранятся в таблицах `privileges` и `staff_positions`.
 Снять должность: `UPDATE accounts SET staff_position_id=NULL WHERE lower(nickname)=lower('Tester');`
 
+## Соцсети игроков
+В кабинете → «Соцсети» игрок привязывает профиль **ВКонтакте** и **Telegram** (имя, `@имя` или ссылка). Перед сохранением показывается окно подтверждения со ссылкой для проверки. Привязанные соцсети показываются на публичной странице игрока кнопками **VK** и **TG** в цвете сайта. Один профиль соцсети можно привязать только к одному аккаунту; подтверждения владения (вход через VK/Telegram) пока нет. Подробности: `docs/FEATURES.md`, API: `docs/API.md`.
+
 ## Магазин и ORBIT
+- Магазин: привилегии и «Разбан/Размут» (косметика убрана). Новые привилегии создаются в админ-панели (Магазин → «Новая привилегия»), см. `docs/ADMIN.md`.
 - Тестовые товары и пакеты (только для разработки): PowerShell `Get-Content infra\dev-seed-shop.sql | docker compose exec -T postgres psql -U osmic -d osmic`, Linux `docker compose exec -T postgres psql -U osmic -d osmic < infra/dev-seed-shop.sql`
 - Начислить ORBIT для проверки: команда в `docs/OPERATIONS.md`.
 - Логотип и маскот: пошаговая инструкция в `docs/BRANDING.md`.
@@ -57,7 +61,7 @@ docker compose exec postgres psql -U osmic -d osmic -c "UPDATE accounts SET staf
 
 ## Документация (docs/)
 ADMIN.md (админ-панель, роли, права) · OPERATIONS.md (ручные команды: привилегии, ORBIT, косметика, наказания…) · PRODUCTION.md (запуск для игроков) ·
-INTERNAL_API.md (API для игровых серверов + проверка вручную) · FEATURES.md (гильдии, форум, лидерборды, профиль) · BRANDING.md (логотип, маскот, ORBIT, картинки режимов) ·
+INTERNAL_API.md (API для игровых серверов + проверка вручную) · FEATURES.md (гильдии, форум, лидерборды, профиль, соцсети) · BRANDING.md (логотип, маскот, ORBIT, картинки режимов) ·
 PAYMENTS.md · API.md · DATABASE.md · SECURITY.md · ARCHITECTURE.md · DEVELOPMENT.md
 Остальные документы (плагины, косметика, лаунчер) появятся вместе с соответствующим кодом, чтобы не описывать несуществующее.
 
@@ -70,7 +74,8 @@ PAYMENTS.md · API.md · DATABASE.md · SECURITY.md · ARCHITECTURE.md · DEVELO
 6. Кабинет → «Плащ»: купите плащ (нужен ORBIT, см. docs/OPERATIONS.md), загрузите PNG 64×32 и посмотрите на 3D-модели.
 7. Магазин → «Разбан/Размут»: выдайте тестовый бан в админ-панели, выберите его и купите снятие.
 8. Форум: создайте тему с цветным текстом, спойлером и картинкой.
-9. Магазин → Предметы в админ-панели: загрузите картинку предмету (например GIF) и посмотрите анимацию в магазине.
+9. Админ-панель → Магазин → «Новая привилегия»: создайте привилегию (код, название, цвета, цена) и проверьте её в магазине и в выдаче игрокам.
+10. Кабинет → «Соцсети»: укажите ВКонтакте и Telegram (имя или ссылка) и посмотрите кнопки на публичной странице `/player/Ник`.
 
 ## Структура
 backend/ (Spring Boot) · website/ (Next.js) · launcher/ · core/ · proxy/ · infra/ · docs/

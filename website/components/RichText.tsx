@@ -79,7 +79,7 @@ function Spoiler({ title, children }: { title: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="my-2 overflow-hidden rounded-xl border border-line bg-bg2">
-      <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-semibold transition hover:bg-card2" aria-expanded={open}>
+      <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-semibold transition hover:bg-white/[0.04]" aria-expanded={open}>
         <span className={`inline-block text-accent transition-transform ${open ? 'rotate-90' : ''}`}>▶</span>{title || 'Спойлер'}
       </button>
       {open && <div className="border-t border-line p-3">{children}</div>}

@@ -25,9 +25,10 @@ public class PlayerController {
     private final FriendService friends;
     private final SkinService skins;
     private final AuthService auth;
+    private final SocialService socials;
 
-    public PlayerController(PlayerService players, FriendService friends, SkinService skins, AuthService auth) {
-        this.players = players; this.friends = friends; this.skins = skins; this.auth = auth;
+    public PlayerController(PlayerService players, FriendService friends, SkinService skins, AuthService auth, SocialService socials) {
+        this.players = players; this.friends = friends; this.skins = skins; this.auth = auth; this.socials = socials;
     }
 
     private static UUID me(HttpServletRequest req) { return (UUID) req.getAttribute(AuthInterceptor.ACCOUNT_ATTR); }
@@ -99,6 +100,16 @@ public class PlayerController {
     @PutMapping("/me/status")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void status(@Valid @RequestBody StatusRequest r, HttpServletRequest req) { players.updateStatus(me(req), r.text()); }
+
+    // ----- соцсети: ВКонтакте и Telegram -----
+    @GetMapping("/me/socials")
+    public SocialsDto mySocials(HttpServletRequest req) { return socials.mine(me(req)); }
+
+    @PutMapping("/me/socials")
+    public SocialsDto saveSocials(@Valid @RequestBody SocialsRequest r, HttpServletRequest req) {
+        socials.save(me(req), r.vk(), r.telegram());
+        return socials.mine(me(req));
+    }
 
     @PutMapping(value = "/me/skin", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.NO_CONTENT)

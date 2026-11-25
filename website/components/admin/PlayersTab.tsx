@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { api, Rank } from '@/lib/api';
-import { Card, FormBox, Msg, Row, Table, useAction, useRes } from './ui';
+import { Card, FormBox, Msg, Row, Table, useAction } from './ui';
 
 export function PlayersTab({ token, perms }: { token: string; perms: string[] }) {
   const has = (p: string) => perms.includes(p);
@@ -9,7 +9,6 @@ export function PlayersTab({ token, perms }: { token: string; perms: string[] })
   const [rows, setRows] = useState<Row[] | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const [ranks, setRanks] = useState<Rank[]>([]);
-  const items = useRes(token, has('players.orbit') ? '/admin/shop/items' : null);
   const { msg, busy, run, call } = useAction(token);
 
   const search = async () => { try { setRows(await api<Row[]>(`/admin/players?query=${encodeURIComponent(query)}`, { token })); } catch { setRows([]); } };
@@ -37,10 +36,6 @@ export function PlayersTab({ token, perms }: { token: string; perms: string[] })
               onSubmit={(v) => act(() => call(`/admin/players/${n}/staff`, 'POST', { code: v.code }), 'Должность изменена')} />}
             {has('players.orbit') && <FormBox busy={busy} submitLabel="Изменить баланс" fields={[{ key: 'amount', label: 'Сумма (+ начислить, − списать)', type: 'number' }, { key: 'reason', label: 'Причина (обязательно, попадёт в аудит)' }]}
               onSubmit={(v) => act(() => call(`/admin/players/${n}/orbit`, 'POST', { amount: v.amount, reason: v.reason }), 'Баланс изменён')} />}
-            {has('players.orbit') && <FormBox busy={busy} submitLabel="Выдать предмет" fields={[{ key: 'itemCode', label: 'Предмет', type: 'select', options: (items.data ?? []).map((i) => [i.code, `${i.name} (${i.type})`]) }]}
-              onSubmit={(v) => v.itemCode && act(() => call(`/admin/players/${n}/grant-item`, 'POST', { itemCode: v.itemCode }), 'Предмет выдан')} />}
-            {has('players.orbit') && <FormBox busy={busy} submitLabel="Забрать предмет" fields={[{ key: 'itemCode', label: 'Предмет', type: 'select', options: (items.data ?? []).map((i) => [i.code, `${i.name} (${i.type})`]) }]}
-              onSubmit={(v) => v.itemCode && window.confirm('Забрать предмет у игрока?') && act(() => call(`/admin/players/${n}/revoke-item`, 'POST', { itemCode: v.itemCode }), 'Предмет изъят')} />}
             {has('punish.manage') && (
               <div className="space-y-2 text-sm"><p className="text-xs text-mute">Аккаунт: {player.status === 'active' ? 'активен' : 'отключён'}</p>
                 <button className="btn btn-ghost !py-2" disabled={busy} onClick={() => window.confirm(player.status === 'active' ? 'Отключить аккаунт и завершить его сессии?' : 'Включить аккаунт?') &&

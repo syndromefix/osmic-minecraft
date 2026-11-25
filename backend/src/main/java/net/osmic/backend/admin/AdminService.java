@@ -277,7 +277,37 @@ public class AdminService {
     }
 
     public List<Map<String, Object>> privilegesAdmin() {
-        return jdbc.queryForList("SELECT code, display_name AS name, weight, price_orbit, description FROM privileges ORDER BY weight");
+        return jdbc.queryForList("SELECT code, display_name AS name, weight, color_from, color_via, color_to, nick_color, price_orbit, description FROM privileges ORDER BY weight");
+    }
+
+    /** Цвет в формате #RRGGBB; пустое значение = без цвета. */
+    private static String color(Map<String, Object> b, String k) {
+        String s = str(b, k, 7, false);
+        if (s.isEmpty()) return null;
+        if (!s.matches("^#[0-9a-fA-F]{6}$")) throw bad("Цвет «" + k + "»: формат #RRGGBB");
+        return s.toUpperCase();
+    }
+
+    /** Новая привилегия: появляется в магазине (если указана цена), в выдаче игрокам и в фильтрах рангов. */
+    public void createPrivilege(UUID actor, Map<String, Object> b) {
+        String code = str(b, "code", 32, true).toLowerCase();
+        if (!code.matches("^[a-z0-9_]{2,32}$")) throw bad("Код: a-z, 0-9, _ (2–32 символа)");
+        if ("player".equals(code)) throw bad("Код «player» зарезервирован");
+        String name = str(b, "name", 64, true);
+        Long weight = lng(b, "weight", false);
+        if (weight == null) {   // по умолчанию — выше всех существующих
+            Integer max = jdbc.queryForObject("SELECT COALESCE(max(weight), 0) FROM privileges", Integer.class);
+            weight = (long) (max == null ? 10 : max + 10);
+        }
+        if (weight < 1 || weight > 100000) throw bad("Уровень привилегии: от 1 до 100000 (чем больше, тем выше)");
+        Long price = lng(b, "priceOrbit", false);
+        if (price != null && price <= 0) throw bad("Цена должна быть больше 0 (пусто = не продаётся)");
+        String desc = str(b, "description", 500, false);
+        Integer exists = jdbc.queryForObject("SELECT count(*) FROM privileges WHERE code=?", Integer.class, code);
+        if (exists != null && exists > 0) throw err(HttpStatus.CONFLICT, "exists", "Привилегия с таким кодом уже есть");
+        jdbc.update("INSERT INTO privileges (code, display_name, weight, color_from, color_via, color_to, nick_color, price_orbit, description) VALUES (?,?,?,?,?,?,?,?,?)",
+                code, name, weight, color(b, "colorFrom"), color(b, "colorVia"), color(b, "colorTo"), color(b, "nickColor"), price, desc);
+        audit.log(actor, "shop.privilege_create", code, "{\"name\":\"" + name.replace("\"", "") + "\",\"weight\":" + weight + "}");
     }
 
     public void savePrivilege(UUID actor, String code, Map<String, Object> b) {
@@ -285,6 +315,10 @@ public class AdminService {
         if (price != null && price <= 0) throw bad("Цена должна быть больше 0 (пусто = не продаётся)");
         String desc = str(b, "description", 500, false);
         if (jdbc.update("UPDATE privileges SET price_orbit=?, description=? WHERE code=?", price, desc, code) == 0) throw err(HttpStatus.NOT_FOUND, "not_found", "Привилегия не найдена");
+        if (b.containsKey("name")) {   // название и цвета (из формы редактирования привилегии)
+            jdbc.update("UPDATE privileges SET display_name=?, color_from=?, color_via=?, color_to=?, nick_color=? WHERE code=?",
+                    str(b, "name", 64, true), color(b, "colorFrom"), color(b, "colorVia"), color(b, "colorTo"), color(b, "nickColor"), code);
+        }
         audit.log(actor, "shop.privilege_price", code, "{\"price\":" + price + "}");
     }
 

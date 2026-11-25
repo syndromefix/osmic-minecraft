@@ -25,3 +25,9 @@ cosmetic_items: image_data/type/version/animated (картинка предме�
 
 ## Миграция V12
 account_capes (право на плащ + текущий PNG), forum_images, settings: unban_enabled, unmute_enabled, cape_price (+ стартовые цены разбана 500 и размута 200), guilds.description до 2000 символов. Каталожные плащи (type='cape') скрыты (active=false), покупатели получили право на плащ.
+
+## Миграция V13
+nickname_history.reverted: возврат к прежнему нику бесплатный и не запускает кулдаун платной смены.
+
+## Миграция V14
+social_links (account_id, network `vk|telegram`, handle): привязка профиля к соцсетям. Первичный ключ (account_id, network), уникальный индекс (network, lower(handle)): один профиль соцсети привязывается только к одному аккаунту. Хранится только имя профиля, ссылка собирается сервером.

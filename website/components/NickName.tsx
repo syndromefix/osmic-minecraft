@@ -17,7 +17,7 @@ export function RankNick({ nick, rank, className }: { nick: string; rank: Rank; 
 export function RankBadge({ rank, className = '' }: { rank: Rank; className?: string }) {
   const a = ok(rank.colorFrom), b = ok(rank.colorVia), c = ok(rank.colorTo);
   if (!a || !b || !c) {
-    return <span className={`inline-flex rounded-full bg-card2 px-2.5 py-1 text-xs font-semibold text-mute ${className}`}>{rank.name}</span>;
+    return <span className={`inline-flex rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 text-xs font-semibold text-mute ${className}`}>{rank.name}</span>;
   }
   return (
     <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-bold ${className}`}

@@ -16,13 +16,19 @@ public final class ProfileDtos {
 
     public record GuildBadge(String name, String tag, String color) {}
 
+    /** Привязанная соцсеть: network = vk | telegram, url собирается сервером из имени профиля. */
+    public record SocialLinkDto(String network, String handle, String url) {}
+    public record SocialsDto(String vk, String telegram) {}
+    public record SocialsRequest(@Size(max = 200) String vk, @Size(max = 200) String telegram) {}
+
     public record ProfileDto(String nickname, RankDto rank, String statusText,
                              Instant registeredAt, boolean online, String currentMode,
                              int likes, int dislikes, Integer skinVersion,
-                             Integer friendsCount, boolean friendsVisible, GuildBadge guild, ViewerDto viewer) {
+                             Integer friendsCount, boolean friendsVisible, GuildBadge guild,
+                             List<SocialLinkDto> socials, ViewerDto viewer) {
         public ProfileDto withViewer(ViewerDto v) {
             return new ProfileDto(nickname, rank, statusText, registeredAt, online, currentMode,
-                    likes, dislikes, skinVersion, friendsCount, friendsVisible, guild, v);
+                    likes, dislikes, skinVersion, friendsCount, friendsVisible, guild, socials, v);
         }
     }
 

@@ -101,7 +101,7 @@ docker compose exec postgres psql -U osmic -d osmic -c "UPDATE account_capes SET
 # у кого есть право на плащ
 docker compose exec postgres psql -U osmic -d osmic -c "SELECT a.nickname, c.unlocked_at, c.png IS NOT NULL AS has_cape FROM account_capes c JOIN accounts a ON a.id=c.account_id ORDER BY c.unlocked_at DESC LIMIT 30;"
 ```
-Картинки предметов магазина загружаются только через админ-панель (они хранятся как файлы в базе).
+Косметика убрана из интерфейса сайта и админ-панели (загрузка картинок предметов в панели больше недоступна); раздел «Косметика» выше описывает только ручную работу с каталогом через SQL.
 
 ## Достижения, сезоны, гильдии
 ```powershell

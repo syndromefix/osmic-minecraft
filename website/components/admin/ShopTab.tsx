@@ -1,28 +1,26 @@
 'use client';
-import { useState } from 'react';
-import { api } from '@/lib/api';
-import { Card, FormBox, Loading, Msg, Row, Table, useAction, useRes } from './ui';
+import { useMemo, useState } from 'react';
+import { RankBadge } from '../NickName';
+import { Card, FieldDef, FormBox, Loading, Msg, Row, Table, useAction, useRes } from './ui';
 
-const TYPES: [string, string][] = [['pet', 'Питомец'], ['wings', 'Крылья'], ['aura', 'Аура'], ['hands', 'Руки'], ['legs', 'Ноги'], ['head', 'Голова'], ['effect', 'Эффект']];
+const COLORS: FieldDef[] = [
+  { key: 'colorFrom', label: 'Градиент: начало', type: 'color' }, { key: 'colorVia', label: 'Градиент: середина', type: 'color' },
+  { key: 'colorTo', label: 'Градиент: конец', type: 'color' }, { key: 'nickColor', label: 'Цвет ника', type: 'color' },
+];
+const NEW_PRIV = { colorFrom: '#A78BFA', colorVia: '#C4B5FD', colorTo: '#E9D5FF', nickColor: '#DDD6FE' };   // стабильная ссылка: форма не сбрасывается при перерисовке
+const rankOf = (r: Row) => ({ code: r.code, name: r.name, kind: 'privilege' as const, colorFrom: r.color_from, colorVia: r.color_via, colorTo: r.color_to, nickColor: r.nick_color });
 
 export function ShopTab({ token }: { token: string }) {
-  const items = useRes<Row[]>(token, '/admin/shop/items');
   const privs = useRes<Row[]>(token, '/admin/shop/privileges');
   const pkgs = useRes<Row[]>(token, '/admin/shop/packages');
   const settings = useRes<Record<string, string>>(token, '/admin/settings');
   const { msg, busy, run, call } = useAction(token);
-  const [item, setItem] = useState<Row | null>(null);
   const [priv, setPriv] = useState<Row | null>(null);
+  const privInitial = useMemo(() => priv ? { name: priv.name, priceOrbit: priv.price_orbit, description: priv.description, colorFrom: priv.color_from ?? '', colorVia: priv.color_via ?? '', colorTo: priv.color_to ?? '', nickColor: priv.nick_color ?? '' } : undefined, [priv]);
+  const [createKey, setCreateKey] = useState(0);   // сбрасывает форму создания после успеха
   const [pkg, setPkg] = useState<Row | null>(null);
   const act = (fn: () => Promise<unknown>, reload: () => Promise<void>, ok: string) => run(async () => { await fn(); await reload(); }, ok);
-  const camelItem = (r: Row) => ({ code: r.code, name: r.name, description: r.description, type: r.type, priceOrbit: r.price_orbit, sortOrder: r.sort_order, active: r.active });
   const camelPkg = (r: Row) => ({ code: r.code, name: r.name, orbitAmount: r.orbit_amount, bonusOrbit: r.bonus_orbit, priceMinor: r.price_minor, currency: r.currency, sortOrder: r.sort_order, active: r.active });
-
-  async function uploadImage(code: string, file: File | undefined) {
-    if (!file) return;
-    const form = new FormData(); form.append('file', file);
-    await act(() => api(`/admin/shop/items/${encodeURIComponent(code)}/image`, { token, method: 'PUT', form }), items.reload, 'Картинка загружена');
-  }
 
   return (
     <div className="space-y-4"><Msg msg={msg} />
@@ -54,24 +52,23 @@ export function ShopTab({ token }: { token: string }) {
 
       <Card title="Привилегии в магазине (пустая цена = не продаётся)">
         <Loading error={privs.error} data={privs.data} />
-        {privs.data && <Table rows={privs.data} cols={[['name', 'Привилегия'], ['price_orbit', 'Цена'], ['description', 'Описание / особенности']]} actions={(r) => r.code === 'player' ? null : <button className="btn btn-ghost !px-2 !py-1 !text-[11px]" onClick={() => setPriv(r)}>Изменить</button>} />}
-        {priv && <FormBox busy={busy} submitLabel="Сохранить" initial={{ priceOrbit: priv.price_orbit, description: priv.description }} onCancel={() => setPriv(null)}
-          fields={[{ key: 'priceOrbit', label: `Цена «${priv.name}» (ORBIT)`, type: 'number' }, { key: 'description', label: 'Особенности (каждая с новой строки)', type: 'textarea' }]}
+        {privs.data && (<>
+          <div className="flex flex-wrap gap-2">{privs.data.map((r) => <RankBadge key={r.code} rank={rankOf(r)} />)}</div>
+          <Table rows={privs.data} cols={[['name', 'Привилегия'], ['code', 'Код'], ['weight', 'Уровень'], ['price_orbit', 'Цена'], ['description', 'Описание / особенности']]}
+            actions={(r) => r.code === 'player' ? null : <button className="btn btn-ghost !px-2 !py-1 !text-[11px]" onClick={() => setPriv(r)}>Изменить</button>} />
+        </>)}
+        {priv && <FormBox busy={busy} submitLabel="Сохранить" initial={privInitial} onCancel={() => setPriv(null)}
+          fields={[{ key: 'name', label: 'Название' }, { key: 'priceOrbit', label: `Цена «${priv.name}» (ORBIT)`, type: 'number' }, ...COLORS, { key: 'description', label: 'Особенности (каждая с новой строки)', type: 'textarea' }]}
           onSubmit={(v) => act(() => call(`/admin/shop/privileges/${priv.code}`, 'PUT', v).then(() => setPriv(null)), privs.reload, 'Сохранено')} />}
       </Card>
 
-      <Card title={item ? `Предмет: ${item.name ?? 'новый'}` : 'Новый предмет'}>
-        <FormBox busy={busy} submitLabel={item?.code ? 'Сохранить' : 'Создать'} initial={item ? camelItem(item) : { type: 'pet', active: true, sortOrder: 0 }} onCancel={item ? () => setItem(null) : undefined}
-          fields={[{ key: 'code', label: 'Код (a-z, 0-9, _)', readOnly: !!item?.code }, { key: 'name', label: 'Название' }, { key: 'type', label: 'Тип', type: 'select', options: TYPES }, { key: 'priceOrbit', label: 'Цена (ORBIT)', type: 'number' },
-            { key: 'description', label: 'Описание' }, { key: 'sortOrder', label: 'Порядок', type: 'number' }, { key: 'active', label: 'В продаже', type: 'checkbox' }]}
-          onSubmit={(v) => act(() => item?.code ? call(`/admin/shop/items/${item.code}`, 'PUT', v) : call('/admin/shop/items', 'POST', v), items.reload, 'Сохранено').then(() => setItem(null))} />
+      <Card title="Новая привилегия">
+        <p className="text-xs text-mute">Появится в магазине (если указана цена), в списке выдачи привилегий игрокам и в фильтре рангов. «Уровень» задаёт порядок: чем больше число, тем выше привилегия; игрок может купить только привилегию выше текущей. Пусто = выше всех существующих.</p>
+        <FormBox key={createKey} busy={busy} submitLabel="Создать привилегию" initial={NEW_PRIV}
+          fields={[{ key: 'code', label: 'Код (a-z, 0-9, _)', placeholder: 'quasar' }, { key: 'name', label: 'Название', placeholder: 'QUASAR' }, { key: 'weight', label: 'Уровень (число)', type: 'number' }, { key: 'priceOrbit', label: 'Цена (ORBIT, пусто = не продаётся)', type: 'number' }, ...COLORS,
+            { key: 'description', label: 'Особенности (каждая с новой строки)', type: 'textarea' }]}
+          onSubmit={(v) => act(() => call('/admin/shop/privileges', 'POST', v).then(() => setCreateKey((k) => k + 1)), privs.reload, 'Привилегия создана')} />
       </Card>
-      <Card title="Предметы"><p className="text-xs text-mute">Картинка предмета: PNG, JPG, GIF или WebP до 512 КБ (лучше 512×512, прозрачный фон). Анимированные GIF/APNG/WebP воспроизводятся как есть; статичной картинке сайт добавляет анимацию по типу (крылья «машут», питомец «подпрыгивает»…).</p><Loading error={items.error} data={items.data} />
-        {items.data && <Table rows={items.data} cols={[['name', 'Название'], ['type', 'Тип'], ['price_orbit', 'Цена'], ['active', 'В продаже'], ['has_image', 'Картинка'], ['image_animated', 'GIF/анимация'], ['has_texture', 'Текстура плаща']]}
-          actions={(r) => <div className="flex items-center justify-end gap-1">
-            <label className="btn btn-ghost !px-2 !py-1 !text-[11px] cursor-pointer">Картинка<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" className="hidden" onChange={(e) => uploadImage(r.code, e.target.files?.[0])} /></label>
-            {r.has_image && <button className="btn btn-ghost !px-2 !py-1 !text-[11px]" onClick={() => act(() => call(`/admin/shop/items/${r.code}/image`, 'DELETE'), items.reload, 'Картинка удалена')}>✕</button>}
-            <button className="btn btn-ghost !px-2 !py-1 !text-[11px]" onClick={() => setItem(r)}>Изменить</button></div>} />}</Card>
 
       <Card title={pkg ? `Пакет: ${pkg.name ?? 'новый'}` : 'Новый пакет пополнения'}>
         <FormBox busy={busy} submitLabel={pkg?.code ? 'Сохранить' : 'Создать'} initial={pkg ? camelPkg(pkg) : { currency: 'RUB', active: true, sortOrder: 0, bonusOrbit: 0 }} onCancel={pkg ? () => setPkg(null) : undefined}

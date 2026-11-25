@@ -16,13 +16,13 @@ export function AccountSwitcher() {
     return () => document.removeEventListener('mousedown', onDoc);
   }, []);
 
-  if (!ready) return <div className="h-9 w-28 animate-pulse rounded-xl bg-card" aria-label="Загрузка" />;
+  if (!ready) return <div className="h-9 w-28 animate-pulse rounded-full bg-white/[0.06]" aria-label="Загрузка" />;
 
   if (!active) {
     return (
       <div className="flex items-center gap-2">
-        <Link href="/login" className="btn btn-ghost !py-2">Войти</Link>
-        <Link href="/register" className="btn btn-primary !py-2">Регистрация</Link>
+        <Link href="/login" className="btn btn-ghost !rounded-full !px-4 !py-2">Войти</Link>
+        <Link href="/register" className="btn btn-primary !hidden !rounded-full !px-4 !py-2 sm:!inline-flex">Регистрация</Link>
       </div>
     );
   }
@@ -30,19 +30,19 @@ export function AccountSwitcher() {
   return (
     <div className="relative" ref={box}>
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open}
-        className="flex items-center gap-2 rounded-xl border border-line bg-card px-2.5 py-1.5 transition hover:bg-card2">
+        className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1 pl-1 pr-3 transition hover:bg-white/[0.08]">
         <PlayerHead nick={active.me.nickname} skinVersion={active.me.skinVersion} size={28} />
         <span className="hidden text-sm font-semibold sm:inline"><RankNick nick={active.me.nickname} rank={active.me.rank} /></span>
-        <span className="text-mute">▾</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`text-mute transition ${open ? 'rotate-180' : ''}`} aria-hidden><path d="m6 9 6 6 6-6" /></svg>
       </button>
       {open && (
-        <div className="rise absolute right-0 z-50 mt-2 w-80 max-w-[90vw] panel p-2 shadow-xl shadow-black/40">
-          <p className="px-2 py-1 text-xs uppercase tracking-wide text-mute">Аккаунты</p>
+        <div className="rise panel absolute right-0 z-50 mt-3 w-80 max-w-[90vw] !bg-card p-2 shadow-2xl shadow-black/60">
+          <p className="card-sub px-2 py-1.5">Аккаунты</p>
           <ul>
             {accounts.map((a) => {
               const isActive = a.token === active.token;
               return (
-                <li key={a.token} className="flex items-center gap-3 rounded-lg p-2 hover:bg-card2">
+                <li key={a.token} className="flex items-center gap-3 rounded-xl p-2 transition hover:bg-white/[0.05]">
                   <PlayerHead nick={a.me.nickname} skinVersion={a.me.skinVersion} size={40} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold"><RankNick nick={a.me.nickname} rank={a.me.rank} /></p>

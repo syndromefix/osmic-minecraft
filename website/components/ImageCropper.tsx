@@ -74,12 +74,12 @@ export function ImageCropper({ file, aspect, outW, outH, maxBytes, title, onCanc
 
   const animated = /gif|webp/.test(file.type);
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="rise w-full max-w-[34rem] space-y-4 rounded-2xl border border-line bg-card p-5 shadow-2xl">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="rise w-full max-w-[34rem] space-y-4 rounded-3xl border border-white/10 bg-card p-6 shadow-[0_40px_100px_-30px_rgba(0,0,0,.9)]">
         <h3 className="text-lg font-extrabold">{title}</h3>
         <p className="text-xs text-mute">Перетащите картинку, чтобы выбрать нужную часть. Масштаб: ползунок или колесо мыши.</p>
 
-        <div className="mx-auto select-none overflow-hidden rounded-xl border border-line bg-black"
+        <div className="mx-auto select-none overflow-hidden rounded-2xl border border-white/10 bg-black"
           style={{ width: FW, height: FH, position: 'relative', touchAction: 'none', cursor: 'grab' }}
           onPointerDown={(e) => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); drag.current = { px: e.clientX, py: e.clientY, x: pos.x, y: pos.y }; }}
           onPointerMove={(e) => { const d = drag.current; if (d) setPos(clamp(d.x + e.clientX - d.px, d.y + e.clientY - d.py, scale)); }}

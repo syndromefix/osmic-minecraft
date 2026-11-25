@@ -4,6 +4,8 @@ import { api, ApiError, CapeInfo, capeOfUrl, DEFAULT_SKIN, skinUrl } from '@/lib
 import { useAccounts } from '@/lib/accounts';
 import { Skin3D } from '../Skin3D';
 import { Orbit } from '../Orbit';
+import { CardTitle } from '../ui';
+import { UserIcon } from '../Icons';
 
 const MAX = 64 * 1024;
 
@@ -87,7 +89,7 @@ export function SkinUpload() {
 
   return (
     <div className="panel space-y-5 p-6">
-      <h2 className="font-bold">Скин и плащ</h2>
+      <CardTitle icon={<UserIcon size={18} />}>Скин и плащ</CardTitle>
       <div className="grid gap-6 md:grid-cols-[240px_1fr]">
         <div className="space-y-2">
           <Skin3D skinSrc={skinSrc} model={skinModel} capeSrc={capeSrc} width={240} height={330} />
@@ -97,7 +99,7 @@ export function SkinUpload() {
         <div className="space-y-6">
           {/* ---- скин ---- */}
           <div className="space-y-3 text-sm">
-            <h3 className="text-xs font-bold uppercase tracking-wide text-mute">Скин</h3>
+            <h3 className="card-sub">Скин</h3>
             <div className="flex flex-wrap items-center gap-2">
               <label className="btn btn-ghost !py-2 cursor-pointer">Выбрать файл<input type="file" accept="image/png" className="hidden" onChange={(e) => { pickSkin(e.target.files?.[0] ?? null); e.target.value = ''; }} /></label>
               <select className="input !w-48 !py-2" value={model} onChange={(e) => setModel(e.target.value as 'classic' | 'slim')}>
@@ -110,12 +112,12 @@ export function SkinUpload() {
           </div>
 
           {/* ---- плащ ---- */}
-          <div className="space-y-3 rounded-2xl border border-line bg-bg2/60 p-4 text-sm">
+          <div className="space-y-3 rounded-2xl border border-white/[0.07] bg-white/[0.03] p-4 text-sm">
             <div className="flex items-center justify-between gap-3">
               <h3 className="text-base font-extrabold">Плащ</h3>
               {cape?.unlocked && <span className="rounded-full bg-ok/15 px-2.5 py-1 text-xs font-semibold text-ok">Куплен навсегда</span>}
             </div>
-            {!cape && <div className="h-10 animate-pulse rounded-lg bg-card2" />}
+            {!cape && <div className="h-10 animate-pulse rounded-xl bg-white/[0.05]" />}
 
             {cape && !cape.unlocked && (<>
               <p className="text-mute">Плащ покупается один раз и навсегда. После покупки вы сможете загружать и менять плащи на любые бесконечное число раз.</p>

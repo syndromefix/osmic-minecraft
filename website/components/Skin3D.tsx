@@ -47,5 +47,5 @@ export function Skin3D({ skinSrc, model, capeSrc, width = 240, height = 320 }: P
   useEffect(() => { apply(); }, [skinSrc, model, capeSrc]);
 
   if (failed) return <div style={{ width, height }} className="flex items-center justify-center rounded-xl bg-bg2 p-4 text-center text-xs text-mute">3D-просмотр недоступен в этом браузере</div>;
-  return <canvas ref={canvas} width={width} height={height} className="cursor-grab rounded-xl bg-bg2 active:cursor-grabbing" aria-label="3D-модель персонажа" />;
+  return <canvas ref={canvas} width={width} height={height} className="cursor-grab rounded-2xl border border-white/[0.07] bg-gradient-to-b from-accent/10 to-transparent active:cursor-grabbing" aria-label="3D-модель персонажа" />;
 }

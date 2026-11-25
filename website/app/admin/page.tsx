@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { useAccounts } from '@/lib/accounts';
+import { PageHeader } from '@/components/ui';
 import { PlayersTab } from '@/components/admin/PlayersTab';
 import { RolesTab } from '@/components/admin/RolesTab';
 import { NewsTab } from '@/components/admin/NewsTab';
@@ -29,11 +30,11 @@ export default function AdminPage() {
   }, [token]);
 
   if (!ready) return <div className="panel h-40 animate-pulse" />;
-  if (!active) return <div className="panel p-8 text-center"><Link href="/login" className="btn btn-primary">Войдите в аккаунт с доступом</Link></div>;
+  if (!active) return <div className="panel p-10 text-center"><Link href="/login" className="btn btn-primary">Войдите в аккаунт с доступом</Link></div>;
   if (error) return <div className="panel p-8 text-center text-err">{error}</div>;
   if (!info) return <div className="panel h-40 animate-pulse" />;
   const p = info.permissions;
-  if (!p.includes('admin.access')) return <div className="panel p-8 text-center"><h1 className="text-2xl font-bold">Нет доступа</h1><p className="mt-2 text-sm text-mute">У этого аккаунта нет права «Доступ в админ-панель». Попросите Главного Админа выдать роль.</p></div>;
+  if (!p.includes('admin.access')) return <div className="panel p-8 text-center"><h1 className="text-2xl font-black">Нет доступа</h1><p className="mt-2 text-sm text-mute">У этого аккаунта нет права «Доступ в админ-панель». Попросите Главного Админа выдать роль.</p></div>;
 
   const t = token!;
   const has = (...x: string[]) => x.some((k) => p.includes(k));
@@ -52,13 +53,12 @@ export default function AdminPage() {
   const current = TABS.find((x) => x.id === tab) ?? TABS[0];
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="text-3xl font-extrabold">Админ-панель</h1>
-        <span className="text-xs text-mute">{info.chief ? 'Главный Админ: все права' : `Прав: ${p.length}`} · {active.me.nickname}</span></div>
+    <div className="space-y-5">
+      <PageHeader title="Админ-панель" actions={<span className="chip">{info.chief ? 'Главный Админ: все права' : `Прав: ${p.length}`} · {active.me.nickname}</span>} />
       {TABS.length === 0 ? <div className="panel p-6 text-sm text-mute">У вас есть доступ в панель, но нет ни одного рабочего права.</div> : (
-        <div className="grid gap-4 lg:grid-cols-[200px_1fr]">
-          <nav className="flex gap-2 overflow-x-auto lg:flex-col">{TABS.map((x) => (
-            <button key={x.id} onClick={() => setTab(x.id)} className={`whitespace-nowrap rounded-lg border px-3 py-2 text-left text-sm transition ${current.id === x.id ? 'border-accent bg-accent/15' : 'border-line text-mute hover:bg-card'}`}>{x.label}</button>))}</nav>
+        <div className="grid items-start gap-5 lg:grid-cols-[220px_1fr]">
+          <nav className="panel flex gap-1 overflow-x-auto p-2 lg:flex-col" aria-label="Разделы админ-панели">{TABS.map((x) => (
+            <button key={x.id} onClick={() => setTab(x.id)} className={`whitespace-nowrap rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition ${current.id === x.id ? 'bg-accent/20 text-ink shadow-[inset_0_0_0_1px_rgba(139,92,246,.45)]' : 'text-mute hover:bg-white/[0.05] hover:text-ink'}`}>{x.label}</button>))}</nav>
           <div key={current.id + t}>{current.view}</div>
         </div>
       )}

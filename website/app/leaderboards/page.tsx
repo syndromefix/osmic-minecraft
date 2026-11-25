@@ -8,10 +8,20 @@ import { NickName } from '@/components/NickName';
 import { Pagination } from '@/components/Pagination';
 import { fmtDuration } from '@/components/profile/format';
 import { GuildAvatar, GuildLabel } from '@/components/GuildLabel';
+import { EmptyState, PageHeader } from '@/components/ui';
+import { SearchIcon, SparkIcon } from '@/components/Icons';
 
 const METRICS = [['wins', 'Победы'], ['kills', 'Убийства'], ['playtime', 'Время игры'], ['games', 'Игры'], ['guilds', 'Гильдии']] as const;
 const PERIODS = [['all', 'Всё время'], ['month', 'Месяц'], ['week', 'Неделя'], ['season', 'Сезон']] as const;
-const MEDAL = ['🥇', '🥈', '🥉'];
+const PODIUM = ['#F5B83D', '#C9CED6', '#D08A52'];
+
+/** Позиция в рейтинге: топ-3 — цветные медали-кружки. */
+function Pos({ pos }: { pos: number }) {
+  const c = PODIUM[pos - 1];
+  return c
+    ? <span className="mx-auto flex h-8 w-8 items-center justify-center rounded-full text-sm font-black" style={{ background: `${c}22`, color: c, boxShadow: `inset 0 0 0 1px ${c}66` }}>{pos}</span>
+    : <span className="text-base font-bold text-mute">{pos}</span>;
+}
 
 export default function LeaderboardsPage() {
   const [category, setCategory] = useState('overall');
@@ -46,41 +56,41 @@ export default function LeaderboardsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-extrabold">Лидерборды</h1>
-      <div className="flex flex-wrap gap-2">
+      <PageHeader title="Лидерборды" />
+      <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
         {[['overall', 'Общий'], ...MODES.map((m) => [m.code, m.name])].map(([c, l]) => (
-          <button key={c} onClick={() => { setCategory(c); setPage(0); }} className={`rounded-lg border px-3 py-1.5 text-sm transition ${category === c ? 'border-accent bg-accent/15' : 'border-line text-mute hover:bg-card'}`}>{l}</button>
+          <button key={c} onClick={() => { setCategory(c); setPage(0); }} className={`rounded-full border px-3 py-1.5 text-sm transition ${category === c ? 'border-accent/70 bg-accent/20 text-ink shadow-[0_0_22px_-8px_rgba(139,92,246,.9)]' : 'border-white/10 text-mute hover:bg-white/[0.06] hover:text-ink'}`}>{l}</button>
         ))}
       </div>
       <div className="flex flex-wrap gap-3">
-        <select className="input max-w-[12rem]" value={metric} onChange={(e) => { setMetric(e.target.value); setPage(0); }}>{METRICS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-        <select className="input max-w-[12rem]" value={period} onChange={(e) => { setPeriod(e.target.value); setPage(0); }}>{PERIODS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-        {metric !== 'guilds' && <input className="input max-w-xs" placeholder="Поиск игрока" value={query} onChange={(e) => setQuery(e.target.value)} />}
+        <select className="input !w-auto min-w-[10rem] !rounded-full" value={metric} onChange={(e) => { setMetric(e.target.value); setPage(0); }}>{METRICS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        <select className="input !w-auto min-w-[10rem] !rounded-full" value={period} onChange={(e) => { setPeriod(e.target.value); setPage(0); }}>{PERIODS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        {metric !== 'guilds' && <div className="relative w-full max-w-xs"><SearchIcon size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-mute" /><input className="input !rounded-full !pl-10" placeholder="Поиск игрока" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Поиск игрока" /></div>}
       </div>
-      {error && <p className="rounded-xl border border-err/40 bg-err/10 px-4 py-3 text-sm text-err">{error}</p>}
+      {error && <p className="rounded-xl border border-err/30 bg-err/10 px-4 py-3 text-sm text-err">{error}</p>}
       {loading && !players && !guilds && <div className="panel h-48 animate-pulse" />}
-      {empty && <div className="panel p-8 text-center text-mute">{period === 'season' ? 'Сейчас нет активного сезона или в нём ещё нет результатов.' : 'Данных пока нет: рейтинг строится из статистики игровых серверов.'}</div>}
+      {empty && <EmptyState icon={<SparkIcon size={22} />} title="Данных пока нет">{period === 'season' ? 'Сейчас нет активного сезона или в нём ещё нет результатов.' : 'Рейтинг строится из статистики игровых серверов.'}</EmptyState>}
 
       {players && players.items.length > 0 && (
-        <div className={`panel divide-y divide-line ${loading ? 'opacity-60' : ''}`}>
+        <div className={`panel divide-y divide-white/[0.06] ${loading ? 'opacity-60' : ''}`}>
           {players.items.map((r) => (
-            <Link key={r.nickname} href={`/player/${r.nickname}`} className={`flex items-center gap-4 p-3 transition hover:bg-card2 ${r.pos <= 3 ? 'bg-card2/40' : ''}`}>
-              <span className="w-10 text-center text-lg font-extrabold">{r.pos <= 3 ? MEDAL[r.pos - 1] : r.pos}</span>
+            <Link key={r.nickname} href={`/player/${r.nickname}`} className={`flex items-center gap-4 p-3.5 transition hover:bg-white/[0.05] ${r.pos <= 3 ? 'bg-gradient-to-r from-white/[0.04] to-transparent' : ''}`}>
+              <span className="w-10 text-center"><Pos pos={r.pos} /></span>
               <PlayerHead nick={r.nickname} skinVersion={r.skinVersion} size={r.pos <= 3 ? 44 : 36} />
               <NickName nick={r.nickname} color={r.nickColor} className="flex-1 truncate font-semibold" />
-              <span className="font-extrabold tabular-nums">{fmt(r.value)}</span>
+              <span className="text-lg font-black tabular-nums">{fmt(r.value)}</span>
             </Link>
           ))}
         </div>
       )}
       {guilds && guilds.items.length > 0 && (
-        <div className={`panel divide-y divide-line ${loading ? 'opacity-60' : ''}`}>
+        <div className={`panel divide-y divide-white/[0.06] ${loading ? 'opacity-60' : ''}`}>
           {guilds.items.map((r) => (
-            <Link key={r.name} href={`/guilds/${encodeURIComponent(r.name)}`} className={`flex items-center gap-4 p-3 transition hover:bg-card2 ${r.pos <= 3 ? 'bg-card2/40' : ''}`}>
-              <span className="w-10 text-center text-lg font-extrabold">{r.pos <= 3 ? MEDAL[r.pos - 1] : r.pos}</span>
+            <Link key={r.name} href={`/guilds/${encodeURIComponent(r.name)}`} className={`flex items-center gap-4 p-3.5 transition hover:bg-white/[0.05] ${r.pos <= 3 ? 'bg-gradient-to-r from-white/[0.04] to-transparent' : ''}`}>
+              <span className="w-10 text-center"><Pos pos={r.pos} /></span>
               <GuildAvatar name={r.name} emblem={r.emblem} color={r.color} avatarVersion={r.avatarVersion} size={40} />
               <span className="flex-1 truncate font-semibold"><GuildLabel name={r.name} color={r.color} showTag={false} /> <span className="text-xs text-mute">ур. {r.level} · {r.members} уч.</span></span>
-              <span className="font-extrabold tabular-nums">{r.value}</span>
+              <span className="text-lg font-black tabular-nums">{r.value}</span>
             </Link>
           ))}
         </div>

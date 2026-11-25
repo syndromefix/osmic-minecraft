@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useAccounts } from '@/lib/accounts';
+import { BellIcon } from './Icons';
 
 /** Колокольчик со счётчиком непрочитанных. Обновляется раз в 30 с и по событию osmic:notifications. */
 export function NotificationsBell() {
@@ -22,9 +23,10 @@ export function NotificationsBell() {
 
   if (!token) return null;
   return (
-    <Link href="/notifications" aria-label={`Уведомления${unread ? `: ${unread} непрочитанных` : ''}`} className="relative rounded-lg border border-line bg-card p-2 transition hover:bg-card2">
-      <span aria-hidden>🔔</span>
-      {unread > 0 && <span className="absolute -right-1.5 -top-1.5 min-w-[18px] rounded-full bg-accent px-1 text-center text-[10px] font-bold leading-[18px]">{unread > 99 ? '99+' : unread}</span>}
+    <Link href="/notifications" aria-label={`Уведомления${unread ? `: ${unread} непрочитанных` : ''}`}
+      className="relative flex h-9 w-9 items-center justify-center rounded-full text-mute transition hover:bg-card hover:text-ink">
+      <BellIcon size={19} />
+      {unread > 0 && <span className="absolute right-0.5 top-0.5 min-w-[16px] rounded-full bg-accent px-1 text-center text-[10px] font-bold leading-4 text-white ring-2 ring-bg">{unread > 99 ? '99+' : unread}</span>}
     </Link>
   );
 }

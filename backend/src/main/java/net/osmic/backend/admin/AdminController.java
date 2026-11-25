@@ -175,6 +175,10 @@ public class AdminController {
     @GetMapping("/admin/shop/privileges")
     public List<Map<String, Object>> privileges(HttpServletRequest req) { need(req, Perm.SHOP); return admin.privilegesAdmin(); }
 
+    @PostMapping("/admin/shop/privileges")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void createPrivilege(@RequestBody Map<String, Object> b, HttpServletRequest req) { admin.createPrivilege(need(req, Perm.SHOP), b); }
+
     @PutMapping("/admin/shop/privileges/{code}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void savePrivilege(@PathVariable String code, @RequestBody Map<String, Object> b, HttpServletRequest req) { admin.savePrivilege(need(req, Perm.SHOP), code, b); }

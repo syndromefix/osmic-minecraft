@@ -21,7 +21,8 @@ public final class EconomyDtos {
     public record PackagesResponse(boolean available, List<PackageDto> packages) {}
     public record OrderRequest(@NotBlank String packageCode) {}
     public record OrderResponse(String paymentUrl) {}
-    public record NicknameInfo(long cost, int cooldownDays, Instant nextChangeAt) {}
+    /** previous — прежние никнеймы аккаунта (включая ник при регистрации), к которым можно вернуться бесплатно. */
+    public record NicknameInfo(long cost, int cooldownDays, Instant nextChangeAt, List<String> previous) {}
     public record NicknameRequest(@NotBlank @Pattern(regexp = "^[A-Za-z0-9_]{3,16}$",
             message = "Никнейм: 3-16 символов, латиница, цифры, _") String nickname) {}
     public record WebhookEvent(String orderRef, String providerPaymentId, String status, long amountMinor, String currency) {}

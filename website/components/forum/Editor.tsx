@@ -47,20 +47,20 @@ export function Editor({ value, onChange, rows = 8, placeholder, media = true, m
 
   const Btn = ({ onClick, title, children, on }: { onClick: () => void; title: string; children: React.ReactNode; on?: boolean }) => (
     <button type="button" title={title} aria-label={title} onClick={onClick}
-      className={`h-8 min-w-[2rem] rounded-lg border px-2 text-sm transition ${on ? 'border-accent bg-accent/20' : 'border-line bg-card2 hover:border-accent/50 hover:bg-line'}`}>{children}</button>
+      className={`h-8 min-w-[2rem] rounded-lg border px-2 text-sm transition ${on ? 'border-accent bg-accent/20' : 'border-white/10 bg-white/[0.04] hover:border-accent/50 hover:bg-white/[0.09]'}`}>{children}</button>
   );
-  const Sep = () => <span className="mx-0.5 hidden h-6 w-px bg-line sm:block" />;
+  const Sep = () => <span className="mx-0.5 hidden h-6 w-px bg-white/10 sm:block" />;
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-line bg-card">
-      <div className="relative flex flex-wrap items-center gap-1.5 border-b border-line bg-card2/60 p-2">
+    <div className="panel overflow-hidden">
+      <div className="relative flex flex-wrap items-center gap-1.5 border-b border-white/[0.06] bg-black/20 p-2">
         <Btn title="Жирный" onClick={() => insert('[b]', '[/b]', 'текст')}><b>Ж</b></Btn>
         <Btn title="Курсив" onClick={() => insert('[i]', '[/i]', 'текст')}><i>К</i></Btn>
         <Btn title="Подчёркнутый" onClick={() => insert('[u]', '[/u]', 'текст')}><u>Ч</u></Btn>
         <Btn title="Зачёркнутый" onClick={() => insert('[s]', '[/s]', 'текст')}><s>З</s></Btn>
         <Sep />
         <Btn title="Цвет текста" on={pop === 'color'} onClick={() => setPop(pop === 'color' ? null : 'color')}><span className="font-bold" style={{ borderBottom: '3px solid #A78BFA' }}>A</span></Btn>
-        <select aria-label="Размер текста" className="h-8 rounded-lg border border-line bg-card2 px-1.5 text-xs" value="" onChange={(e) => { if (e.target.value) insert(`[size=${e.target.value}]`, '[/size]', 'текст'); e.target.value = ''; }}>
+        <select aria-label="Размер текста" className="h-8 rounded-lg border border-white/10 bg-white/[0.04] px-1.5 text-xs" value="" onChange={(e) => { if (e.target.value) insert(`[size=${e.target.value}]`, '[/size]', 'текст'); e.target.value = ''; }}>
           <option value="">Размер</option>{SIZES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
         <Btn title="По центру" onClick={() => insert('[center]', '[/center]', 'текст')}>⇔</Btn>
@@ -90,7 +90,7 @@ export function Editor({ value, onChange, rows = 8, placeholder, media = true, m
         )}
         {pop === 'emoji' && (
           <div className="rise absolute left-2 top-full z-20 mt-1 grid max-w-xs grid-cols-8 gap-1 rounded-xl border border-line bg-card p-2 shadow-xl shadow-black/40">
-            {EMOJI.map((e) => <button key={e} type="button" onClick={() => { insert(e, '', ''); setPop(null); }} className="rounded-lg p-1 text-xl transition hover:bg-card2">{e}</button>)}
+            {EMOJI.map((e) => <button key={e} type="button" onClick={() => { insert(e, '', ''); setPop(null); }} className="rounded-lg p-1 text-xl transition hover:bg-white/[0.04]">{e}</button>)}
           </div>
         )}
       </div>
@@ -101,7 +101,7 @@ export function Editor({ value, onChange, rows = 8, placeholder, media = true, m
             onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
             onPaste={(e) => { if (!media) return; const f = Array.from(e.clipboardData.files as FileList).find((x: File) => x.type.startsWith('image/')); if (f) { e.preventDefault(); uploadImage(f); } }}
             onDrop={(e) => { if (!media) return; const f = Array.from(e.dataTransfer.files as FileList).find((x: File) => x.type.startsWith('image/')); if (f) { e.preventDefault(); uploadImage(f); } }} />}
-      <div className="flex items-center justify-between border-t border-line px-3 py-1.5 text-[11px] text-mute">
+      <div className="flex items-center justify-between border-t border-white/[0.06] px-3 py-2 text-[11px] text-mute">
         <span className={err ? 'text-err' : ''}>{err || (media ? 'Картинку можно вставить из буфера обмена или перетащить в поле' : 'Поддерживаются цвета, размеры, списки, ссылки и цитаты')}</span>
         <span>{value.length} / {max}</span>
       </div>

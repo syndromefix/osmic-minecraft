@@ -8,6 +8,8 @@ import { NickName } from '@/components/NickName';
 import { Pagination } from '@/components/Pagination';
 import { fmtDateTime } from '@/components/profile/format';
 import { Chip, ForumHero } from '@/components/forum/ForumHero';
+import { ChatIcon, LockIcon, PencilIcon, PinIcon } from '@/components/Icons';
+import { EmptyState } from '@/components/ui';
 
 export default function BoardPageView() {
   const { id } = useParams<{ id: string }>();
@@ -23,22 +25,22 @@ export default function BoardPageView() {
     api<BoardPage>(`/forum/boards/${id}?page=${page}`, { token }).then(setData).catch((e: ApiError) => setError(e));
   }, [id, page, token, ready]);
 
-  if (error) return <div className="panel p-8 text-center">{error.status === 404 ? 'Раздел не найден' : error.message}<div className="mt-3"><Link href="/forum" className="btn btn-ghost">К форуму</Link></div></div>;
+  if (error) return <div className="panel p-10 text-center">{error.status === 404 ? 'Раздел не найден' : error.message}<div className="mt-3"><Link href="/forum" className="btn btn-ghost">К форуму</Link></div></div>;
   if (!data) return <div className="space-y-4"><div className="panel h-36 animate-pulse" /><div className="panel h-64 animate-pulse" /></div>;
 
   return (
     <div className="space-y-5">
       <ForumHero crumbs={[{ label: 'Форум', href: '/forum' }, { label: data.name }]} title={data.name} subtitle={data.description}
-        chips={<Chip>💬 {data.topics.total} тем</Chip>}
-        actions={data.canCreate ? <Link href={`/forum/new?board=${data.id}`} className="btn btn-primary">✏️ Создать тему</Link>
+        chips={<Chip><ChatIcon size={14} />{data.topics.total} тем</Chip>}
+        actions={data.canCreate ? <Link href={`/forum/new?board=${data.id}`} className="btn btn-primary"><PencilIcon size={16} />Создать тему</Link>
           : !token ? <Link href="/login" className="btn btn-ghost">Войдите, чтобы писать</Link> : <span className="self-center text-xs text-mute">Темы здесь создаёт администрация</span>} />
 
-      {data.topics.items.length === 0 && <div className="panel p-10 text-center"><p className="text-4xl">🗒️</p><p className="mt-2 font-semibold">Здесь пока нет тем</p><p className="text-sm text-mute">Станьте первым, кто начнёт обсуждение.</p></div>}
+      {data.topics.items.length === 0 && <EmptyState icon={<ChatIcon size={22} />} title="Здесь пока нет тем">Станьте первым, кто начнёт обсуждение.</EmptyState>}
       <div className="space-y-2.5">
         {data.topics.items.map((t) => (
           <Link key={t.id} href={`/forum/topic/${t.id}`}
-            className={`group flex items-center gap-4 rounded-2xl border bg-card p-4 transition hover:-translate-y-0.5 hover:border-accent/60 hover:bg-card2 ${t.pinned ? 'border-accent/40' : 'border-line'}`}>
-            <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl ${t.pinned ? 'bg-accent/15 ring-1 ring-accent/30' : 'bg-bg2'}`}>{t.pinned ? '📌' : t.closed ? '🔒' : '💬'}</span>
+            className={`group flex items-center gap-4 rounded-2xl border bg-card/75 p-4 shadow-soft transition hover:-translate-y-0.5 hover:border-accent/50 hover:bg-card2/80 ${t.pinned ? 'border-accent/40' : 'border-white/[0.07]'}`}>
+            <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl ${t.pinned ? 'bg-accent/15 text-accent ring-1 ring-accent/30' : 'bg-white/[0.05] text-mute'}`}>{t.pinned ? <PinIcon size={20} /> : t.closed ? <LockIcon size={20} /> : <ChatIcon size={20} />}</span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[15px] font-bold transition group-hover:text-accent">
                 {t.pinned && <span className="mr-2 rounded bg-accent/20 px-1.5 py-0.5 align-middle text-[10px] font-bold uppercase text-accent">закреплено</span>}

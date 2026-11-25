@@ -31,25 +31,25 @@ export default function ForgotPassword() {
   }
 
   return (
-    <div className="mx-auto max-w-md">
+    <div className="mx-auto max-w-md py-4 sm:py-8">
       {step === 'email' ? (
-        <form onSubmit={sendCode} className="rise panel space-y-4 p-6" noValidate>
-          <h1 className="text-2xl font-bold">Восстановление пароля</h1>
+        <form onSubmit={sendCode} className="rise panel space-y-5 p-7 sm:p-8" noValidate>
+          <h1 className="text-2xl font-black tracking-tight sm:text-3xl">Восстановление пароля</h1>
           <p className="text-sm text-mute">Введите почту аккаунта: мы отправим код для смены пароля.</p>
           <Field label="Электронная почта"><input className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-          {error && <p role="alert" className="rounded-lg border border-err/40 bg-err/10 px-3 py-2 text-sm text-err">{error}</p>}
-          <button className="btn btn-primary w-full" disabled={busy || !email.includes('@')}>{busy ? 'Отправляем…' : 'Отправить код'}</button>
+          {error && <p role="alert" className="rounded-xl border border-err/30 bg-err/10 px-3.5 py-2.5 text-sm text-err">{error}</p>}
+          <button className="btn btn-primary w-full !py-3" disabled={busy || !email.includes('@')}>{busy ? 'Отправляем…' : 'Отправить код'}</button>
           <p className="text-center text-sm"><Link href="/login" className="text-sky hover:underline">Вернуться ко входу</Link></p>
         </form>
       ) : (
-        <form onSubmit={reset} className="rise panel space-y-4 p-6" noValidate>
-          <h1 className="text-2xl font-bold">Новый пароль</h1>
+        <form onSubmit={reset} className="rise panel space-y-5 p-7 sm:p-8" noValidate>
+          <h1 className="text-2xl font-black tracking-tight sm:text-3xl">Новый пароль</h1>
           <p className="text-sm text-mute">Если аккаунт с почтой <b className="text-ink">{email}</b> существует, на неё отправлен код (действует 15 минут).</p>
           <Field label="Код из письма"><input className="input text-center tracking-[0.5em]" inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} /></Field>
           <Field label="Новый пароль (8–72 символа)"><input className="input" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
           <Field label="Повторите пароль"><input className="input" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></Field>
-          {error && <p role="alert" className="rounded-lg border border-err/40 bg-err/10 px-3 py-2 text-sm text-err">{error}</p>}
-          <button className="btn btn-primary w-full" disabled={busy || code.length !== 6 || pw.length < 8}>{busy ? 'Сохраняем…' : 'Сменить пароль'}</button>
+          {error && <p role="alert" className="rounded-xl border border-err/30 bg-err/10 px-3.5 py-2.5 text-sm text-err">{error}</p>}
+          <button className="btn btn-primary w-full !py-3" disabled={busy || code.length !== 6 || pw.length < 8}>{busy ? 'Сохраняем…' : 'Сменить пароль'}</button>
           <p className="text-xs text-mute">После смены пароля нужно войти заново на всех устройствах.</p>
         </form>
       )}

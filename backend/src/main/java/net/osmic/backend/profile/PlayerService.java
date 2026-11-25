@@ -24,11 +24,12 @@ public class PlayerService {
     private final StringRedisTemplate redis;
     private final RateLimiter limiter;
     private final FriendService friends;
+    private final SocialService socials;
     private final int minAgeHours;
 
-    public PlayerService(JdbcTemplate jdbc, StringRedisTemplate redis, RateLimiter limiter, FriendService friends,
+    public PlayerService(JdbcTemplate jdbc, StringRedisTemplate redis, RateLimiter limiter, FriendService friends, SocialService socials,
                          @Value("${osmic.reactions.min-account-age-hours}") int minAgeHours) {
-        this.jdbc = jdbc; this.redis = redis; this.limiter = limiter; this.friends = friends; this.minAgeHours = minAgeHours;
+        this.jdbc = jdbc; this.redis = redis; this.limiter = limiter; this.friends = friends; this.socials = socials; this.minAgeHours = minAgeHours;
     }
 
     public UUID requireId(String nick) {
@@ -71,7 +72,7 @@ public class PlayerService {
             return new ProfileDto(n, Briefs.rank(rs), rs.getString("status_text"), rs.getTimestamp("created_at").toInstant(),
                     Briefs.online(redis, n), mode, rs.getInt("likes"), rs.getInt("dislikes"), skin,
                     showFriends ? friends.countFriends(id) : null, showFriends,
-                    rs.getString("guild_name") == null ? null : new GuildBadge(rs.getString("guild_name"), rs.getString("guild_tag"), rs.getString("guild_color")), null);
+                    rs.getString("guild_name") == null ? null : new GuildBadge(rs.getString("guild_name"), rs.getString("guild_tag"), rs.getString("guild_color")), socials.list(id), null);
         }, id);
         if (viewer == null) return base;
         boolean self = viewer.equals(id);

@@ -5,8 +5,9 @@ import { MODES } from '@/lib/modes';
 import { Pagination } from '../Pagination';
 import { fmtDateTime, fmtDuration, modeName } from './format';
 import { TabState, useTabData } from './useTabData';
+import { EmptyState } from '../ui';
 
-const RESULT = { win: { t: 'Победа', c: 'text-ok' }, loss: { t: 'Поражение', c: 'text-err' }, draw: { t: 'Ничья', c: 'text-mute' } };
+const RESULT = { win: { t: 'Победа', c: 'bg-ok/12 text-ok' }, loss: { t: 'Поражение', c: 'bg-err/12 text-err' }, draw: { t: 'Ничья', c: 'bg-white/[0.06] text-mute' } };
 
 export function MatchesTab({ nickname, token }: { nickname: string; token?: string }) {
   const [mode, setMode] = useState('');
@@ -27,15 +28,15 @@ export function MatchesTab({ nickname, token }: { nickname: string; token?: stri
         </select>
       </div>
       {(loading || error) && <TabState loading={loading} error={error} />}
-      {data && data.items.length === 0 && <div className="panel p-6 text-sm text-mute">Матчей не найдено.</div>}
+      {data && data.items.length === 0 && <EmptyState title="Матчей не найдено" />}
       {data && data.items.length > 0 && (
-        <div className="panel divide-y divide-line">
+        <div className="panel divide-y divide-white/[0.06]">
           {data.items.map((m, i) => (
-            <div key={i} className="flex flex-wrap items-center gap-x-5 gap-y-1 p-3 text-sm">
+            <div key={i} className="flex flex-wrap items-center gap-x-5 gap-y-2 p-4 text-sm transition hover:bg-white/[0.03]">
               <div className="w-40"><p className="font-semibold">{modeName(m.mode)}{m.submode ? ` · ${m.submode}` : ''}</p><p className="text-xs text-mute">{fmtDateTime(m.at)}</p></div>
-              <span className={`w-24 font-semibold ${RESULT[m.result].c}`}>{RESULT[m.result].t}</span>
-              <span className="text-mute">⏱ {fmtDuration(m.durationSeconds)}</span>
-              <span className="text-mute">⚔ {m.kills} / ☠ {m.deaths}</span>
+              <span className={`w-28 rounded-full px-3 py-1 text-center text-xs font-bold ${RESULT[m.result].c}`}>{RESULT[m.result].t}</span>
+              <span className="text-mute">Время: <b className="font-semibold text-ink">{fmtDuration(m.durationSeconds)}</b></span>
+              <span className="text-mute">У/С: <b className="font-semibold tabular-nums text-ink">{m.kills} / {m.deaths}</b></span>
               {m.place != null && <span className="text-mute">Место: {m.place}</span>}
               {m.participants.length > 0 && <span className="min-w-0 flex-1 truncate text-xs text-mute" title={m.participants.join(', ')}>Участники: {m.participants.join(', ')}</span>}
             </div>

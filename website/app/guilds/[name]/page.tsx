@@ -6,12 +6,18 @@ import { api, ApiError, GuildDetail, guildImageUrl } from '@/lib/api';
 import { useAccounts } from '@/lib/accounts';
 import { PlayerHead } from '@/components/PlayerHead';
 import { RankNick } from '@/components/NickName';
+import { CameraIcon, CrownIcon, PencilIcon, ShieldIcon, TrashIcon, UserIcon } from '@/components/Icons';
 import { GuildAvatar, GuildLabel, readableColor } from '@/components/GuildLabel';
 import { ImageCropper } from '@/components/ImageCropper';
 import { RichText } from '@/components/RichText';
 import { Editor } from '@/components/forum/Editor';
 
-const ROLE: Record<string, string> = { leader: 'Лидер', officer: 'Офицер', member: 'Участник' };
+/** Роли гильдии: у каждой свой цвет по важности (золото → фиолетовый → голубой) и значок. */
+const ROLE_STYLE: Record<string, { label: string; color: string; Icon: typeof CrownIcon; order: number }> = {
+  leader: { label: 'Лидер', color: '#F5B83D', Icon: CrownIcon, order: 0 },
+  officer: { label: 'Офицер', color: '#A78BFA', Icon: ShieldIcon, order: 1 },
+  member: { label: 'Участник', color: '#62B6FF', Icon: UserIcon, order: 2 },
+};
 type Kind = 'avatar' | 'banner';
 const CROP: Record<Kind, { aspect: number; w: number; h: number; max: number; title: string }> = {
   avatar: { aspect: 1, w: 512, h: 512, max: 512 * 1024, title: 'Аватар гильдии' },
@@ -74,10 +80,10 @@ export default function GuildPage() {
   const HoverBtn = ({ kind, label, className }: { kind: Kind; label: string; className: string }) => (
     <div className={`absolute z-10 flex gap-1.5 opacity-100 transition md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 ${className}`}>
       <button type="button" title={label} aria-label={label} disabled={busy} onClick={() => pick(kind)}
-        className="flex h-9 w-9 items-center justify-center rounded-full bg-black/70 text-base text-white ring-1 ring-white/30 backdrop-blur transition hover:bg-accent">📷</button>
+        className="flex h-9 w-9 items-center justify-center rounded-full bg-black/70 text-base text-white ring-1 ring-white/30 backdrop-blur transition hover:bg-accent"><CameraIcon size={18} /></button>
       {(kind === 'avatar' ? g.avatarVersion : g.bannerVersion) != null && (
         <button type="button" title="Убрать картинку" aria-label="Убрать картинку" disabled={busy} onClick={() => window.confirm('Убрать картинку?') && run(`/guilds/mine/${kind}`, 'DELETE', undefined, 'Картинка убрана')}
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-black/70 text-sm text-white ring-1 ring-white/30 backdrop-blur transition hover:bg-err">🗑</button>
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-black/70 text-sm text-white ring-1 ring-white/30 backdrop-blur transition hover:bg-err"><TrashIcon size={16} /></button>
       )}
     </div>
   );
@@ -89,7 +95,7 @@ export default function GuildPage() {
       {crop && <ImageCropper file={crop.file} aspect={CROP[crop.kind].aspect} outW={CROP[crop.kind].w} outH={CROP[crop.kind].h} maxBytes={CROP[crop.kind].max} title={CROP[crop.kind].title}
         busy={busy} onCancel={() => setCrop(null)} onSave={saveImage} />}
 
-      <section className="rise overflow-hidden rounded-2xl border border-line bg-card">
+      <section className="rise panel overflow-hidden !rounded-3xl">
         {/* баннер: при наведении у лидера появляется иконка загрузки */}
         <div className="group relative h-40 sm:h-56" style={g.bannerVersion == null ? { background: `linear-gradient(120deg, ${c}55, #151220 70%)` } : undefined}>
           {g.bannerVersion != null && (
@@ -100,29 +106,29 @@ export default function GuildPage() {
           {canManage && <HoverBtn kind="banner" label="Изменить баннер" className="right-3 top-3" />}
         </div>
         <div className="relative flex flex-wrap items-end gap-5 px-6 pb-6">
-          <div className="group relative -mt-14 rounded-2xl bg-card p-1">
+          <div className="group relative -mt-14 rounded-2xl bg-card p-1 shadow-soft ring-1 ring-white/10">
             <GuildAvatar name={g.name} emblem={g.emblem} color={g.color} avatarVersion={g.avatarVersion} size={104} />
             {canManage && <HoverBtn kind="avatar" label="Изменить аватар" className="inset-0 items-center justify-center rounded-2xl bg-black/40" />}
           </div>
           <div className="min-w-0 flex-1">
-            <h1 className="text-3xl font-extrabold"><GuildLabel name={g.name} tag={g.tag} color={g.color} /></h1>
+            <h1 className="text-3xl font-black tracking-tight sm:text-4xl"><GuildLabel name={g.name} tag={g.tag} color={g.color} /></h1>
             <p className="mt-1 text-sm text-mute">Уровень {g.level} · {g.xp} опыта · основана {new Date(g.createdAt).toLocaleDateString('ru-RU')}</p>
           </div>
-          <div className="grid grid-cols-3 gap-5 text-center">
-            <div><p className="text-2xl font-extrabold">{g.totals.games}</p><p className="text-xs text-mute">игр</p></div>
-            <div><p className="text-2xl font-extrabold">{g.totals.wins}</p><p className="text-xs text-mute">побед</p></div>
-            <div><p className="text-2xl font-extrabold">{g.totals.kills}</p><p className="text-xs text-mute">убийств</p></div>
+          <div className="grid grid-cols-3 divide-x divide-white/[0.07] rounded-2xl border border-white/[0.07] bg-black/20 py-3 text-center">
+            <div className="px-5"><p className="text-2xl font-black tabular-nums">{g.totals.games}</p><p className="text-xs text-mute">игр</p></div>
+            <div className="px-5"><p className="text-2xl font-black tabular-nums">{g.totals.wins}</p><p className="text-xs text-mute">побед</p></div>
+            <div className="px-5"><p className="text-2xl font-black tabular-nums">{g.totals.kills}</p><p className="text-xs text-mute">убийств</p></div>
           </div>
         </div>
       </section>
 
-      {msg && <p role="status" className={`rounded-lg border px-3 py-2 text-sm ${msg.ok ? 'border-ok/40 bg-ok/10 text-ok' : 'border-err/40 bg-err/10 text-err'}`}>{msg.text}</p>}
+      {msg && <p role="status" className={`rounded-xl border px-4 py-2.5 text-sm ${msg.ok ? 'border-ok/30 bg-ok/10 text-ok' : 'border-err/30 bg-err/10 text-err'}`}>{msg.text}</p>}
 
       {/* описание: цвет, размер, ссылки, списки, спойлеры (без картинок и видео) */}
       {(g.description || canManage) && (
         <section className="panel p-6">
-          <div className="mb-3 flex items-center justify-between"><h2 className="font-bold">О гильдии</h2>
-            {canManage && editDesc === null && <button className="btn btn-ghost !px-3 !py-1.5 !text-xs" onClick={() => setEditDesc(g.description)}>✎ Изменить описание</button>}</div>
+          <div className="mb-3 flex items-center justify-between"><h2 className="card-title">О гильдии</h2>
+            {canManage && editDesc === null && <button className="btn btn-ghost !px-3 !py-1.5 !text-xs" onClick={() => setEditDesc(g.description)}><PencilIcon size={14} />Изменить описание</button>}</div>
           {editDesc !== null ? (
             <div className="space-y-3">
               <Editor value={editDesc} onChange={setEditDesc} rows={8} media={false} max={2000} placeholder="Расскажите о гильдии: цели, правила, как вступить…" />
@@ -136,7 +142,7 @@ export default function GuildPage() {
       )}
 
       {g.viewer?.invited && !my && (
-        <div className="panel flex items-center gap-3 p-4"><span className="flex-1 text-sm">Вас пригласили в эту гильдию.</span>
+        <div className="panel flex items-center gap-3 border-accent/30 bg-accent/10 p-4"><span className="flex-1 text-sm">Вас пригласили в эту гильдию.</span>
           <button className="btn btn-primary" disabled={busy} onClick={() => run(`/guilds/invites/${encodeURIComponent(g.name)}/accept`, 'POST', {}, '', `/guilds/${encodeURIComponent(g.name)}`)}>Вступить</button></div>
       )}
 
@@ -154,23 +160,34 @@ export default function GuildPage() {
         </div>
       )}
 
-      <section className="panel divide-y divide-line">
-        <h2 className="p-4 font-bold">Участники ({g.members.length})</h2>
-        {g.members.map((m) => (
-          <div key={m.nickname} className="flex flex-wrap items-center gap-3 p-3">
-            <PlayerHead nick={m.nickname} skinVersion={m.skinVersion} size={36} />
-            <Link href={`/player/${m.nickname}`} className="min-w-0 flex-1 truncate font-semibold hover:underline"><RankNick nick={m.nickname} rank={m.rank} /></Link>
-            <span className={`h-2 w-2 rounded-full ${m.online ? 'bg-ok' : 'bg-mute/50'}`} />
-            <span className="w-24 text-xs text-mute">{ROLE[m.role]}</span>
-            {my && m.role !== 'leader' && (canManage || (my === 'officer' && m.role === 'member')) && (
-              <div className="flex gap-1">
-                {canManage && <button className="btn btn-ghost !px-2 !py-1 !text-[11px]" disabled={busy} onClick={() => run(`/guilds/mine/role/${encodeURIComponent(m.nickname)}`, 'POST', { role: m.role === 'officer' ? 'member' : 'officer' }, 'Роль изменена')}>{m.role === 'officer' ? 'Снять офицера' : 'Сделать офицером'}</button>}
-                {canManage && <button className="btn btn-ghost !px-2 !py-1 !text-[11px]" disabled={busy} onClick={() => window.confirm(`Передать лидерство игроку ${m.nickname}?`) && run(`/guilds/mine/transfer/${encodeURIComponent(m.nickname)}`, 'POST', {}, 'Лидерство передано')}>Передать лидерство</button>}
-                <button className="btn btn-ghost !px-2 !py-1 !text-[11px] text-err" disabled={busy} onClick={() => window.confirm(`Исключить ${m.nickname}?`) && run(`/guilds/mine/kick/${encodeURIComponent(m.nickname)}`, 'POST', {}, 'Игрок исключён')}>Исключить</button>
+      <section className="panel">
+        <h2 className="card-title p-6 pb-3">Участники <span className="ml-1 text-sm font-normal text-mute">{g.members.length}</span></h2>
+        <div className="grid grid-cols-2 gap-3 p-4 pt-2 sm:grid-cols-3 lg:grid-cols-4">
+          {[...g.members].sort((x, y) => (ROLE_STYLE[x.role]?.order ?? 9) - (ROLE_STYLE[y.role]?.order ?? 9)).map((m) => {
+            const rs = ROLE_STYLE[m.role] ?? ROLE_STYLE.member;
+            const canAct = my && m.role !== 'leader' && (canManage || (my === 'officer' && m.role === 'member'));
+            return (
+              <div key={m.nickname} className="flex flex-col items-center rounded-2xl border bg-bg2 px-3 py-5 text-center transition hover:-translate-y-0.5"
+                style={{ borderColor: m.role === 'member' ? '#2A2142' : `${rs.color}44` }}>
+                <Link href={`/player/${m.nickname}`} className="group flex min-w-0 max-w-full flex-col items-center">
+                  <PlayerHead nick={m.nickname} skinVersion={m.skinVersion} size={80} online={m.online} ring="#0F0B1A" />
+                  <span className="mt-4 max-w-full truncate font-bold group-hover:underline"><RankNick nick={m.nickname} rank={m.rank} /></span>
+                </Link>
+                <span className="mt-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold"
+                  style={{ color: rs.color, borderColor: `${rs.color}55`, background: `${rs.color}1A` }}>
+                  <rs.Icon size={13} />{rs.label}
+                </span>
+                {canAct && (
+                  <div className="mt-3 flex flex-wrap justify-center gap-1">
+                    {canManage && <button className="btn btn-ghost !px-2 !py-1 !text-[11px]" disabled={busy} onClick={() => run(`/guilds/mine/role/${encodeURIComponent(m.nickname)}`, 'POST', { role: m.role === 'officer' ? 'member' : 'officer' }, 'Роль изменена')}>{m.role === 'officer' ? 'Снять офицера' : 'Сделать офицером'}</button>}
+                    {canManage && <button className="btn btn-ghost !px-2 !py-1 !text-[11px]" disabled={busy} onClick={() => window.confirm(`Передать лидерство игроку ${m.nickname}?`) && run(`/guilds/mine/transfer/${encodeURIComponent(m.nickname)}`, 'POST', {}, 'Лидерство передано')}>Передать лидерство</button>}
+                    <button className="btn btn-ghost !px-2 !py-1 !text-[11px] text-err" disabled={busy} onClick={() => window.confirm(`Исключить ${m.nickname}?`) && run(`/guilds/mine/kick/${encodeURIComponent(m.nickname)}`, 'POST', {}, 'Игрок исключён')}>Исключить</button>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-        ))}
+            );
+          })}
+        </div>
       </section>
     </div>
   );

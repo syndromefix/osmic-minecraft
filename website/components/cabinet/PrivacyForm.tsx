@@ -2,6 +2,8 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError, Settings } from '@/lib/api';
 import { useAccounts } from '@/lib/accounts';
+import { CardTitle, Switch } from '../ui';
+import { LockIcon } from '../Icons';
 
 const ITEMS: { key: keyof Settings; label: string; hint?: string }[] = [
   { key: 'showFriends', label: 'Показывать список друзей' },
@@ -35,14 +37,14 @@ export function PrivacyForm() {
 
   return (
     <div className="panel space-y-3 p-6">
-      <h2 className="font-bold">Приватность</h2>
-      {!s && !error && <div className="h-24 animate-pulse rounded-lg bg-card2" />}
-      {s && ITEMS.map((i) => (
-        <label key={i.key} className="flex cursor-pointer items-center justify-between gap-4 text-sm">
+      <CardTitle icon={<LockIcon size={18} />}>Приватность</CardTitle>
+      {!s && !error && <div className="h-24 animate-pulse rounded-xl bg-white/[0.05]" />}
+      {s && <div className="-mx-2 divide-y divide-white/[0.05]">{ITEMS.map((i) => (
+        <label key={i.key} className="flex cursor-pointer items-center justify-between gap-4 rounded-xl px-2 py-3 text-sm transition hover:bg-white/[0.03]">
           <span>{i.label}{i.hint && <span className="block text-xs text-mute">{i.hint}</span>}</span>
-          <input type="checkbox" className="h-4 w-4 accent-[#8B5CF6]" checked={s[i.key]} onChange={() => toggle(i.key)} />
+          <Switch checked={s[i.key]} onChange={() => toggle(i.key)} />
         </label>
-      ))}
+      ))}</div>}
       {msg && <p className="text-sm text-ok">{msg}</p>}
       {error && <p className="text-sm text-err">{error}</p>}
     </div>

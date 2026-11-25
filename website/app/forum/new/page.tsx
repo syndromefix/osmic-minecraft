@@ -7,6 +7,7 @@ import { useAccounts } from '@/lib/accounts';
 import { Editor } from '@/components/forum/Editor';
 import { ForumHero } from '@/components/forum/ForumHero';
 import { Field } from '@/components/Field';
+import { PencilIcon } from '@/components/Icons';
 
 const TIPS: [string, string][] = [
   ['[b]жирный[/b]  [i]курсив[/i]  [u]подчёркнутый[/u]', 'Начертание'],
@@ -38,7 +39,7 @@ function NewTopic() {
   useEffect(() => { api<ForumHome>('/forum').then(setHome).catch(() => {}); }, []);
   useEffect(() => { if (token) api<Draft[]>('/forum/drafts', { token }).then(setDrafts).catch(() => {}); }, [token]);
 
-  if (ready && !active) return <div className="panel p-8 text-center"><Link href="/login" className="btn btn-primary">Войдите, чтобы создать тему</Link></div>;
+  if (ready && !active) return <div className="panel p-10 text-center"><Link href="/login" className="btn btn-primary">Войдите, чтобы создать тему</Link></div>;
 
   async function saveDraft() {
     setBusy(true); setMsg(null);
@@ -62,10 +63,10 @@ function NewTopic() {
   const boards = home?.categories.flatMap((c) => c.boards.map((b) => ({ ...b, cat: c.name }))) ?? [];
   return (
     <div className="space-y-5">
-      <ForumHero crumbs={[{ label: 'Форум', href: '/forum' }, { label: 'Новая тема' }]} title="Новая тема" subtitle="Опишите вопрос или идею понятно: хорошее оформление помогает быстрее получить ответ." icon="✏️" />
+      <ForumHero crumbs={[{ label: 'Форум', href: '/forum' }, { label: 'Новая тема' }]} title="Новая тема" subtitle="Опишите вопрос или идею понятно: хорошее оформление помогает быстрее получить ответ." icon={<PencilIcon size={28} />} />
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-4">
-          <div className="grid gap-4 rounded-2xl border border-line bg-card p-5 sm:grid-cols-[260px_1fr]">
+          <div className="panel grid gap-4 p-5 sm:grid-cols-[260px_1fr]">
             <Field label="Раздел">
               <select className="input" value={boardId ?? ''} onChange={(e) => setBoardId(e.target.value ? Number(e.target.value) : null)}>
                 <option value="">— выберите раздел —</option>
@@ -84,14 +85,14 @@ function NewTopic() {
 
         <aside className="space-y-4">
           {drafts.length > 0 && (
-            <div className="panel overflow-hidden"><h3 className="border-b border-line bg-card2/60 px-4 py-3 text-sm font-bold">Черновики</h3>
-              <ul className="divide-y divide-line text-sm">{drafts.map((d) => (
+            <div className="panel overflow-hidden"><h3 className="border-b border-white/[0.06] px-5 py-3.5 text-sm font-extrabold">Черновики</h3>
+              <ul className="divide-y divide-white/[0.06] text-sm">{drafts.map((d) => (
                 <li key={d.id} className="flex items-center gap-2 px-4 py-2.5"><button className="flex-1 truncate text-left text-sky hover:underline" onClick={() => { setDraftId(d.id); setTitle(d.title); setBody(d.body); setBoardId(d.boardId); }}>{d.title || '(без названия)'}</button>
                   <button className="text-xs text-mute hover:text-err" onClick={async () => { await api(`/forum/drafts/${d.id}`, { token, method: 'DELETE' }); setDrafts(drafts.filter((x) => x.id !== d.id)); if (draftId === d.id) setDraftId(null); }}>удалить</button></li>
               ))}</ul></div>
           )}
-          <div className="panel overflow-hidden"><h3 className="border-b border-line bg-card2/60 px-4 py-3 text-sm font-bold">Шпаргалка по оформлению</h3>
-            <ul className="divide-y divide-line">{TIPS.map(([code, what]) => (
+          <div className="panel overflow-hidden"><h3 className="border-b border-white/[0.06] px-5 py-3.5 text-sm font-extrabold">Шпаргалка по оформлению</h3>
+            <ul className="divide-y divide-white/[0.06]">{TIPS.map(([code, what]) => (
               <li key={what} className="px-4 py-2.5"><p className="text-xs text-mute">{what}</p><code className="mt-0.5 block break-all font-mono text-[11px] text-sky">{code}</code></li>
             ))}</ul></div>
         </aside>

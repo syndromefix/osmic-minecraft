@@ -1,4 +1,5 @@
 import { guildImageUrl } from '@/lib/api';
+import { CameraIcon } from './Icons';
 
 /** Если цвет слишком тёмный для тёмной темы, слегка осветляем (чтобы название читалось). */
 export function readableColor(hex?: string | null): string {
@@ -30,4 +31,22 @@ export function GuildAvatar({ name, emblem, color, avatarVersion, size = 48 }: {
     return <img src={guildImageUrl(name, 'avatar', avatarVersion)} alt={name} style={style} className="shrink-0 rounded-xl border-2 bg-bg2 object-cover" loading="lazy" />;
   }
   return <span style={{ ...style, fontSize: size * 0.55, background: `${c}18` }} className="flex shrink-0 items-center justify-center rounded-xl border-2">{emblem}</span>;
+}
+
+/**
+ * Только аватарка гильдии (без эмблемы-эмодзи). Нет аватарки — пустая рамка со значком фотоаппарата.
+ * Используется в публичном профиле игрока.
+ */
+export function GuildPhoto({ name, color, avatarVersion, size = 64 }: { name: string; color: string; avatarVersion: number | null; size?: number }) {
+  const c = readableColor(color);
+  const style = { width: size, height: size, borderColor: avatarVersion != null ? `${c}88` : undefined };
+  if (avatarVersion != null) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={guildImageUrl(name, 'avatar', avatarVersion)} alt={name} style={style} className="shrink-0 rounded-xl border-2 bg-bg2 object-cover" loading="lazy" />;
+  }
+  return (
+    <span style={style} role="img" aria-label="У гильдии нет аватарки" className="flex shrink-0 items-center justify-center rounded-xl border border-dashed border-line bg-bg2 text-mute/70">
+      <CameraIcon size={Math.round(size * 0.38)} />
+    </span>
+  );
 }

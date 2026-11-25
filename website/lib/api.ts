@@ -40,8 +40,12 @@ export type Profile = {
   friendsCount: number | null;
   friendsVisible: boolean;
   guild: { name: string; tag: string | null; color: string } | null;
+  socials?: SocialLink[];
   viewer: { isSelf: boolean; friendStatus: FriendStatus; myReaction: number } | null;
 };
+/** Привязанная соцсеть игрока: url собирается сервером из имени профиля. */
+export type SocialLink = { network: 'vk' | 'telegram'; handle: string; url: string };
+export type Socials = { vk: string; telegram: string };
 export type Brief = { nickname: string; rank: Rank; online: boolean; skinVersion: number | null };
 export type Page<T> = { items: T[]; total: number; page: number; size: number };
 export type Reaction = { nickname: string; nickColor: string | null; value: number; at: string; skinVersion: number | null };
@@ -54,7 +58,7 @@ export type PrivilegeItem = { code: string; name: string; description: string; p
 export type Tx = { amount: number; balanceAfter: number; kind: string; at: string };
 export type OrbitPackage = { code: string; name: string; orbitAmount: number; bonusOrbit: number; priceMinor: number; currency: string };
 export type PackagesResponse = { available: boolean; packages: OrbitPackage[] };
-export type NicknameInfo = { cost: number; cooldownDays: number; nextChangeAt: string | null };
+export type NicknameInfo = { cost: number; cooldownDays: number; nextChangeAt: string | null; previous: string[] };
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) {

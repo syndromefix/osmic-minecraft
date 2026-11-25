@@ -1,18 +1,19 @@
 'use client';
 import Link from 'next/link';
 import { PlayerGuild } from '@/lib/api';
-import { GuildAvatar, GuildLabel } from '../GuildLabel';
+import { GuildLabel, GuildPhoto } from '../GuildLabel';
 import { TabState, useTabData } from './useTabData';
+import { EmptyState } from '../ui';
 
 const ROLE: Record<string, string> = { leader: 'Лидер', officer: 'Офицер', member: 'Участник' };
 
 export function GuildTab({ nickname }: { nickname: string }) {
   const { data, error, loading } = useTabData<PlayerGuild | null>(`/players/${encodeURIComponent(nickname)}/guild`, undefined);
   if (loading || error) return <TabState loading={loading} error={error} />;
-  if (!data) return <div className="panel p-6 text-sm text-mute">Игрок не состоит в гильдии.</div>;
+  if (!data) return <EmptyState title="Игрок не состоит в гильдии" />;
   return (
-    <Link href={`/guilds/${encodeURIComponent(data.name)}`} className="panel flex flex-wrap items-center gap-5 p-6 transition hover:border-accent/60">
-      <GuildAvatar name={data.name} emblem={data.emblem} color={data.color} avatarVersion={null} size={64} />
+    <Link href={`/guilds/${encodeURIComponent(data.name)}`} className="panel panel-hover flex flex-wrap items-center gap-5 p-6">
+      <GuildPhoto name={data.name} color={data.color} avatarVersion={data.avatarVersion} size={72} />
       <div className="min-w-0 flex-1">
         <h3 className="text-xl font-bold"><GuildLabel name={data.name} tag={data.tag} color={data.color} /></h3>
         <p className="text-sm text-mute">Уровень {data.level} · участников: {data.members} · роль: <b className="text-ink">{ROLE[data.role] ?? data.role}</b></p>
