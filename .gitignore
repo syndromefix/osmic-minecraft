@@ -13,3 +13,15 @@ target/
 .classpath
 .factorypath
 *.iml
+
+# Релизы лаунчера (бинарники не коммитятся; папка нужна для Docker-тома)
+downloads/*
+!downloads/.gitkeep
+!downloads/README.md
+# Сборка лаунчера
+launcher/dist/
+launcher/src-tauri/target/
+launcher/src-tauri/gen/
+
+# Артефакты TypeScript
+*.tsbuildinfo

@@ -1,5 +1,9 @@
 # Платежи и ORBIT
 
+Как устроена внутренняя валюта **ORBIT** и что нужно сделать, чтобы принимать реальные платежи. Платёжный провайдер **пока не подключён** — это задача Фазы E ([ROADMAP](../ROADMAP.md)).
+
+- [Что работает сейчас](#что-работает-сейчас) · [Чего нет](#чего-нет) · [Как подключить провайдера](#как-подключить-провайдера) · [Формат вебхука](#формат-вебхука) · [Начислить ORBIT вручную](#начислить-orbit-вручную)
+
 ## Что работает сейчас
 - Журнал ORBIT (`orbit_transactions`), баланс меняется только на сервере: транзакция, блокировка аккаунта `FOR UPDATE`,
   запрет отрицательного баланса (проверка в коде + CHECK в БД), уникальный `idempotency_key` у каждой записи.
@@ -30,8 +34,10 @@
 - `status: "failed"` помечает заказ неуспешным.
 
 ## Начислить ORBIT вручную
-Обычно — в админ-панели (право `players.orbit`, docs/ADMIN.md): действие попадёт в журнал аудита.
+Обычно — в админ-панели (право `players.orbit`, [ADMIN](ADMIN.md)): действие попадёт в журнал аудита.
 Для разработки через SQL (запись в журнал ORBIT делается вместе с изменением баланса):
 ```bash
 docker compose exec postgres psql -U osmic -d osmic -c "WITH u AS (UPDATE accounts SET orbit_balance=orbit_balance+1000 WHERE lower(nickname)=lower('Tester') RETURNING id, orbit_balance) INSERT INTO orbit_transactions (account_id, amount, balance_after, kind, idempotency_key) SELECT id, 1000, orbit_balance, 'admin_grant', 'dev-' || gen_random_uuid() FROM u;"
 ```
+
+Перед приёмом реальных платежей нужны юридические страницы (оферта, политика обработки данных) и проверка провайдера тестовыми платежами — [PRODUCTION, чек-лист](PRODUCTION.md#12-чек-лист-перед-открытием-для-всех).

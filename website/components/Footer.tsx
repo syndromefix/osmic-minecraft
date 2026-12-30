@@ -3,7 +3,7 @@ import { BrandImage } from './BrandImage';
 import { BRAND } from '@/lib/brand';
 
 const COLS: { title: string; links: { label: string; href: string }[] }[] = [
-  { title: 'Игра', links: [{ label: 'Режимы', href: '/modes/bedwars' }, { label: 'Лидерборды', href: '/leaderboards' }, { label: 'Магазин', href: '/shop' }] },
+  { title: 'Игра', links: [{ label: 'Режимы', href: '/modes/bedwars' }, { label: 'Лидерборды', href: '/leaderboards' }, { label: 'Магазин', href: '/shop' }, { label: 'Скачать лаунчер', href: '/download' }] },
   { title: 'Сообщество', links: [{ label: 'Игроки', href: '/players' }, { label: 'Гильдии', href: '/guilds' }, { label: 'Форум', href: '/forum' }] },
   { title: 'Проект', links: [{ label: 'Команда', href: '/team' }, { label: 'Личный кабинет', href: '/cabinet' }] },
 ];

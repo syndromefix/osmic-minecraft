@@ -1,81 +1,262 @@
-# OSMIC — игровая экосистема Minecraft
+<div align="center">
 
-Сайт и backend (готовы), лаунчер, клиентский мод (Fabric), OSMIC Core (Paper 1.21.1), Velocity (в планах).
-Где мы сейчас — [PROJECT_STATUS.md](PROJECT_STATUS.md), план и решения — [ROADMAP.md](ROADMAP.md).
+<img src="docs/assets/banner.png" alt="OSMIC — игровая экосистема Minecraft" width="100%">
 
-## Запуск для новичка
-**Что нужно установить:** Windows 10/11 — [Docker Desktop](https://www.docker.com/products/docker-desktop/); Linux — Docker Engine с плагином `docker compose`. Больше ничего: Java и Gradle внутри контейнера.
+<br>
 
-1. Откройте папку проекта в терминале (Windows: PowerShell, Linux: bash).
-2. Скопируйте настройки: Windows `copy .env.example .env`, Linux `cp .env.example .env`
-3. Откройте `.env` в любом редакторе и замените `OSMIC_PEPPER` на длинную случайную строку (32+ символов) и `POSTGRES_PASSWORD` на свой пароль.
-4. Запустите: `docker compose up --build` (первый раз — несколько минут).
-5. Проверка: http://localhost:8080/actuator/health → `{"status":"UP"}`
-6. Остановка: Ctrl+C, затем `docker compose down`. Данные сохраняются; полный сброс: `docker compose down -v`.
+**Сайт, лаунчер и платформа для игровой сети Minecraft: аккаунты, профили, друзья, магазин, гильдии, форум и лидерборды в одном месте.**
 
-## Попробовать регистрацию
-Команды ниже для PowerShell. В bash на Linux пишите `curl` вместо `curl.exe` и тело без обратных слешей: `-d '{"email":"test@example.com",...}'`.
-```powershell
-curl.exe -X POST http://localhost:8080/api/v1/auth/register -H "Content-Type: application/json" -d '{\"email\":\"test@example.com\",\"password\":\"StrongPass123\",\"nickname\":\"Tester\"}'
+<br>
+
+[![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)](backend)
+[![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.3-6DB33F?logo=springboot&logoColor=white)](backend)
+[![Next.js](https://img.shields.io/badge/Next.js-14-000000?logo=nextdotjs&logoColor=white)](website)
+[![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)](launcher)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)](docs/DATABASE.md)
+[![Redis](https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white)](docs/ARCHITECTURE.md)
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](docker-compose.yml)
+[![Minecraft](https://img.shields.io/badge/Minecraft-Java_1.21.1-62B47A)](ROADMAP.md)
+
+[**Быстрый старт**](#-быстрый-старт) ·
+[**Лаунчер**](#-лаунчер) ·
+[**Возможности**](#-возможности) ·
+[**Архитектура**](#-архитектура) ·
+[**Дорожная карта**](#-статус-и-дорожная-карта) ·
+[**Документация**](docs/README.md)
+
+</div>
+
+---
+
+## О проекте
+
+**OSMIC** — игровая сеть Minecraft Java 1.21.1 с собственной экосистемой. Игрок создаёт **один аккаунт OSMIC** и пользуется им везде: на сайте, в лаунчере и (с Фазы B) в игре. Баланс, друзья, привилегия, скин и плащ, гильдия и статистика хранятся на сервере и одинаково видны во всех клиентах.
+
+<div align="center">
+<img src="docs/assets/modes.png" alt="Режимы OSMIC: MiniGames, Anarchy, Vanilla Survival" width="80%">
+</div>
+
+| Режим | О чём | Сервер |
+|---|---|---|
+| **MiniGames** | Аркадные игры и PvP: BedWars, SkyWars, Murder Mystery | общий блок, онлайн суммируется |
+| **Anarchy** | Выживание и PvP без лишних правил | отдельный |
+| **Vanilla Survival** | Классическое выживание | отдельный |
+
+> **Честный статус.** Сайт и backend готовы и проверены вручную. Лаунчер запускается и работает на Windows в режиме разработки; установщики и Linux-сборка ещё не проверены. Игровые серверы (Velocity, OSMIC Core) и клиентский мод — впереди. Подробности — [в разделе статуса](#-статус-и-дорожная-карта).
+
+---
+
+## Компоненты
+
+| Компонент | Технологии | Что делает | Статус |
+|---|---|---|---|
+| [**backend**](backend) | Java 21, Spring Boot 3.3, PostgreSQL, Redis, Flyway | Единственный источник правды: аккаунты, экономика, профили, форум, статистика, внутренний API для игровых серверов | ✅ Готов |
+| [**website**](website) | Next.js 14, React 18, TypeScript, Tailwind | Сайт: регистрация, кабинет, профили, магазин, гильдии, форум, лидерборды, админ-панель, страница скачивания лаунчера | ✅ Готов |
+| [**launcher**](launcher) | Tauri 2 (Rust), React, TypeScript | Вход, друзья, профиль со скином и плащом в 3D, установка и запуск игры, автообновление | ⚠️ Работает в dev на Windows, релизные сборки не проверены |
+| [**proxy**](proxy) | Velocity | Вход игроков по токену из лаунчера | ⬜ Фаза B |
+| [**core**](core) | Paper 1.21.1 | Игровой плагин: ранги, наказания, статистика, онлайн | ⬜ Фаза B |
+| Клиентский мод | Fabric 1.21.1 | Косметика, ранги, брендинг, передача токена | ⬜ Фаза C2 |
+
+---
+
+## ✨ Возможности
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+### 🌐 Сайт
+- Регистрация с кодом на почту, вход, **несколько аккаунтов** без повторного ввода пароля
+- Профили: статистика, достижения, матчи, активность, друзья, наказания
+- Друзья, лайки и дизлайки, приватность
+- Магазин привилегий, **ORBIT**, плащ, разбан/размут
+- **Гильдии** с цветом, аватаром и баннером
+- **Форум**: BBCode, спойлеры, картинки, модерация
+- Лидерборды по режимам и периодам, сезоны
+- Админ-панель с ролями и журналом аудита
+- 3D-скин и плащ, соцсети VK и Telegram
+
+</td>
+<td width="33%" valign="top">
+
+### 🚀 Лаунчер
+- Вход тем же аккаунтом, **несколько аккаунтов**
+- Онлайн сети и режимов в реальном времени
+- Друзья: заявки, статус, текущий режим
+- Профиль: **3D-скин и плащ**, загрузка и примерка
+- Установка и запуск Minecraft 1.21.1 с проверкой SHA-1
+- Java 21 ставится сама (Windows, Linux)
+- 10 тем, мистическая музыка и звуки
+- Автообновление, трей, уведомления
+- **Windows и Linux**
+
+</td>
+<td width="33%" valign="top">
+
+### ⚙️ Платформа
+- Модульный монолит, **REST `/api/v1`**
+- Токены сессий — только хеш в БД
+- **Одноразовый токен входа** лаунчера на сервер
+- Внутренний API для игровых серверов (матчи, онлайн, гильдии, наказания)
+- ORBIT: идемпотентный журнал, баланс только на сервере
+- Миграции Flyway, бэкапы, nginx + HTTPS
+- Rate limit в Redis
+
+</td>
+</tr>
+</table>
+
+Полное описание функций сайта — [docs/FEATURES.md](docs/FEATURES.md), админ-панели — [docs/ADMIN.md](docs/ADMIN.md).
+
+---
+
+## 🧭 Архитектура
+
+```mermaid
+flowchart LR
+    subgraph Clients["Клиенты"]
+        L["Лаунчер<br/>Tauri 2"]
+        W["Сайт<br/>Next.js 14"]
+        M["Клиентский мод<br/>Fabric · план"]
+    end
+    subgraph Platform["Платформа OSMIC"]
+        B["Backend<br/>Spring Boot 3.3"]
+        PG[("PostgreSQL 16")]
+        R[("Redis 7")]
+    end
+    subgraph Game["Игровая сеть · Фаза B"]
+        V["Velocity"]
+        C["OSMIC Core<br/>Paper 1.21.1"]
+    end
+    W -- "/api" --> B
+    L -- "REST" --> B
+    B --- PG
+    B --- R
+    L -- "Minecraft + токен" --> V
+    V -- "проверка токена" --> B
+    C -- "матчи, онлайн" --> B
+    V --> C
 ```
-Код приходит «на почту» в MailHog: откройте http://localhost:8025, возьмите 6 цифр.
-```powershell
-curl.exe -X POST http://localhost:8080/api/v1/auth/verify-email -H "Content-Type: application/json" -d '{\"email\":\"test@example.com\",\"code\":\"123456\"}'
-curl.exe -X POST http://localhost:8080/api/v1/auth/login -H "Content-Type: application/json" -d '{\"email\":\"test@example.com\",\"password\":\"StrongPass123\"}'
-curl.exe http://localhost:8080/api/v1/me -H "Authorization: Bearer ВАШ_ТОКЕН"
+
+**Принципы:** один backend для всех клиентов · аккаунты независимы · внутренние ID наружу не отдаются · цена и баланс считаются только на сервере · изменения схемы БД — только новыми миграциями. Подробно: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+**Как игрок попадает в игру:** лаунчер получает у backend одноразовый токен (120 секунд) → запускает игру с токеном → прокси проверяет токен у backend и узнаёт аккаунт OSMIC. Обычный клиент без лаунчера не пускается. Backend уже выдаёт и проверяет токены; прокси появится в Фазе B.
+
+---
+
+## ⚡ Быстрый старт
+
+Нужен только **Docker** (Windows 10/11 — [Docker Desktop](https://www.docker.com/products/docker-desktop/), Linux — Docker Engine с плагином `compose`). Java и Gradle внутри контейнеров.
+
+```bash
+git clone https://github.com/syndromefix/osmic-minecraft.git && cd osmic-minecraft
+
+cp .env.example .env          # Windows (PowerShell): copy .env.example .env
+# Откройте .env и замените OSMIC_PEPPER (32+ случайных символа) и POSTGRES_PASSWORD
+
+docker compose up --build     # первый запуск — несколько минут
 ```
-Несколько аккаунтов = несколько независимых регистраций на разные почты; каждый даёт свой токен.
 
-## Сайт
-После `docker compose up --build` откройте http://localhost:3000. Регистрация → код в http://localhost:8025 → вход. Чтобы второй раз войти в другой аккаунт: меню аккаунта в шапке → «Добавить аккаунт».
-Чтобы увидеть онлайн на главной без игровых серверов, запишите число вручную (так будут писать и реальные серверы):
-```powershell
-docker compose exec redis redis-cli SET osmic:online:bedwars 12 EX 600
+| Адрес | Что |
+|---|---|
+| http://localhost:3000 | Сайт |
+| http://localhost:8080/actuator/health | Backend → `{"status":"UP"}` |
+| http://localhost:8025 | MailHog: «почта» с кодами подтверждения |
+
+**Первые шаги:** зарегистрируйтесь на сайте → возьмите 6-значный код в MailHog → войдите. Чтобы открыть админ-панель, сделайте себя Главным Админом ([docs/ADMIN.md](docs/ADMIN.md), раздел 1). Остановка: `Ctrl+C`, затем `docker compose down` (данные сохраняются; полный сброс — `docker compose down -v`).
+
+Подробная инструкция, сценарий проверки всех функций и запуск без Docker — [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md).
+
+---
+
+## 🚀 Лаунчер
+
+<table>
+<tr><td>
+
+**Скачать** — со страницы сайта `/download` (кнопка «Скачать лаунчер» на главной). Появляется после публикации первого релиза: [docs/LAUNCHER.md → Релиз](docs/LAUNCHER.md#релиз-и-публикация-на-сайте).
+
+**Запустить из исходников** (Node.js 20, Rust, Visual Studio Build Tools на Windows; пакеты WebKit на Linux):
+
+```bash
+cd launcher
+cp .env.example .env.local     # адреса backend и сайта
+npm install
+npm run tauri dev
 ```
-Через 600 с значение исчезнет, режим снова станет «недоступен».
-Запуск сайта без Docker (нужен Node.js 20): `cd website`, `npm install`, затем PowerShell `$env:BACKEND_URL="http://localhost:8080"; npm run dev`, Linux `BACKEND_URL=http://localhost:8080 npm run dev`.
 
-## Привилегии и должности
-Обычно выдаются в админ-панели (docs/ADMIN.md). Вручную через SQL (замените Tester на ник; код привилегии: nova, luna, astra, nebula, cosmos, player; код должности: chief_admin, admin, developer, builder, moderator, helper, media):
-```powershell
-docker compose exec postgres psql -U osmic -d osmic -c "UPDATE accounts SET privilege_id=(SELECT id FROM privileges WHERE code='nova') WHERE lower(nickname)=lower('Tester');"
-docker compose exec postgres psql -U osmic -d osmic -c "UPDATE accounts SET staff_position_id=(SELECT id FROM staff_positions WHERE code='admin') WHERE lower(nickname)=lower('Tester');"
+**Собрать установщики:** `npm run tauri build` → Windows `.exe` (NSIS), Linux `.AppImage` / `.deb` / `.rpm`. Автоматическая сборка обеих платформ — GitHub Actions ([.github/workflows/launcher.yml](.github/workflows/launcher.yml)).
+
+</td></tr>
+</table>
+
+Возможности, настройки, релиз, автообновление, замена картинок и тем — [docs/LAUNCHER.md](docs/LAUNCHER.md).
+
+---
+
+## 📍 Статус и дорожная карта
+
+| Фаза | Что | Статус |
+|---|---|---|
+| 1–3 | Фундамент, сайт, профили, друзья, скины, привилегии | ✅ Проверено владельцем |
+| 4–4.7 | ORBIT, магазин, плащ, гильдии, форум, лидерборды, админ-панель, внутренний API | ✅ Проверено вручную (Фаза A) |
+| **C1** | **Лаунчер**: вход, аккаунты, главная, друзья, профиль, установка и запуск игры, токен входа, автообновление, установщики Windows/Linux | ⚠️ Код готов, dev-запуск на Windows работает; релизные сборки, запуск игры и Linux — на проверке |
+| B | Velocity, OSMIC Core, лобби | ⬜ Далее |
+| C2 | Клиентский мод Fabric (Sodium, Iris) | ⬜ |
+| C3 | Конвейер 3D-косметики | ⬜ |
+| D | Первый игровой режим | ⬜ |
+| E | Платежи, юридические документы, production, DDoS-защита | ⬜ |
+| F | Открытая бета | ⬜ |
+
+Принятые решения (игра без лицензии, обязательный лаунчер, Fabric вместо OptiFine) и открытые вопросы — [ROADMAP.md](ROADMAP.md). Текущее состояние и ограничения — [PROJECT_STATUS.md](PROJECT_STATUS.md).
+
+---
+
+## 📚 Документация
+
+Полный указатель по ролям — **[docs/README.md](docs/README.md)**.
+
+| Нужно | Документ |
+|---|---|
+| Запустить проект и проверить функции | [GETTING_STARTED](docs/GETTING_STARTED.md) |
+| Понять устройство системы | [ARCHITECTURE](docs/ARCHITECTURE.md) · [DATABASE](docs/DATABASE.md) |
+| Работать с лаунчером | [LAUNCHER](docs/LAUNCHER.md) |
+| Подключать игровые серверы | [INTERNAL_API](docs/INTERNAL_API.md) · [API](docs/API.md) |
+| Управлять проектом | [ADMIN](docs/ADMIN.md) · [OPERATIONS](docs/OPERATIONS.md) · [FEATURES](docs/FEATURES.md) |
+| Выложить на сервер | [PRODUCTION](docs/PRODUCTION.md) · [PAYMENTS](docs/PAYMENTS.md) · [SECURITY](docs/SECURITY.md) |
+| Разрабатывать | [DEVELOPMENT](docs/DEVELOPMENT.md) · [CONTRIBUTING](CONTRIBUTING.md) · [BRANDING](docs/BRANDING.md) |
+
+---
+
+## 🗂 Структура репозитория
+
 ```
-Показать игрока «онлайн» в dev (позже это делает proxy): `docker compose exec redis redis-cli SET osmic:player:online:tester 1 EX 600` (ник в нижнем регистре).
-Лайки/дизлайки: в dev ограничение «возраст аккаунта» выключено (OSMIC_REACTION_MIN_AGE_HOURS=0 в .env). Для production поставьте 24.
+osmic-minecraft/
+├── backend/      Spring Boot: REST API, миграции Flyway, тесты
+├── website/      Next.js: сайт и админ-панель
+├── launcher/     Tauri 2: лаунчер (React + Rust)
+├── proxy/        Velocity (Фаза B)
+├── core/         OSMIC Core, плагин Paper (Фаза B)
+├── infra/        nginx, бэкапы, публикация лаунчера, тестовые данные
+├── downloads/    Релизы лаунчера для страницы /download (в git не попадают)
+├── docs/         Документация
+└── .github/      CI: сборка лаунчера для Windows и Linux
+```
 
-## Ранги, цвета и ники
-У игрока один отображаемый ранг: если выдана должность персонала, она **заменяет** привилегию (показывается только она).
-Цвета (градиент ранга из 3 цветов и цвет ника) хранятся в таблицах `privileges` и `staff_positions`.
-Снять должность: `UPDATE accounts SET staff_position_id=NULL WHERE lower(nickname)=lower('Tester');`
+---
 
-## Соцсети игроков
-В кабинете → «Соцсети» игрок привязывает профиль **ВКонтакте** и **Telegram** (имя, `@имя` или ссылка). Перед сохранением показывается окно подтверждения со ссылкой для проверки. Привязанные соцсети показываются на публичной странице игрока кнопками **VK** и **TG** в цвете сайта. Один профиль соцсети можно привязать только к одному аккаунту; подтверждения владения (вход через VK/Telegram) пока нет. Подробности: `docs/FEATURES.md`, API: `docs/API.md`.
+## 🔒 Безопасность
 
-## Магазин и ORBIT
-- Магазин: привилегии и «Разбан/Размут» (косметика убрана). Новые привилегии создаются в админ-панели (Магазин → «Новая привилегия»), см. `docs/ADMIN.md`.
-- Тестовые товары и пакеты (только для разработки): PowerShell `Get-Content infra\dev-seed-shop.sql | docker compose exec -T postgres psql -U osmic -d osmic`, Linux `docker compose exec -T postgres psql -U osmic -d osmic < infra/dev-seed-shop.sql`
-- Начислить ORBIT для проверки: команда в `docs/OPERATIONS.md`.
-- Логотип и маскот: пошаговая инструкция в `docs/BRANDING.md`.
-- Оплата деньгами пока не подключена (провайдер не выбран), подробности в `docs/PAYMENTS.md`.
+Пароли — bcrypt, коды подтверждения — HMAC с одноразовым использованием, токены сессий хранятся только хешем, лимиты запросов в Redis, внутренний API закрыт ключом и недоступен из интернета, действия персонала пишутся в журнал аудита. Чего ещё нет (2FA для персонала, CSP, DDoS-защита) и как сообщить об уязвимости — [SECURITY.md](SECURITY.md) и [docs/SECURITY.md](docs/SECURITY.md).
 
-## Документация (docs/)
-ADMIN.md (админ-панель, роли, права) · OPERATIONS.md (ручные команды: привилегии, ORBIT, косметика, наказания…) · PRODUCTION.md (запуск для игроков) ·
-INTERNAL_API.md (API для игровых серверов + проверка вручную) · FEATURES.md (гильдии, форум, лидерборды, профиль, соцсети) · BRANDING.md (логотип, маскот, ORBIT, картинки режимов) ·
-PAYMENTS.md · API.md · DATABASE.md · SECURITY.md · ARCHITECTURE.md · DEVELOPMENT.md
-Остальные документы (плагины, косметика, лаунчер) появятся вместе с соответствующим кодом, чтобы не описывать несуществующее.
+---
 
-## Быстрая проверка новых функций
-1. `docker compose up --build`, откройте http://localhost:3000.
-2. Зарегистрируйтесь, подтвердите почту (MailHog), сделайте себя Главным Админом (docs/ADMIN.md) и откройте `/admin`.
-3. Заполните магазин (Админ-панель → Магазин) или загрузите тестовые данные `infra/dev-seed-shop.sql`.
-4. Отправьте тестовый матч командами из docs/INTERNAL_API.md: появятся статистика, лидерборды, онлайн, активность.
-5. Создайте тестовую гильдию красного цвета (внутренний API или SQL из docs/OPERATIONS.md): гильдии на сайте не создаются.
-6. Кабинет → «Плащ»: купите плащ (нужен ORBIT, см. docs/OPERATIONS.md), загрузите PNG 64×32 и посмотрите на 3D-модели.
-7. Магазин → «Разбан/Размут»: выдайте тестовый бан в админ-панели, выберите его и купите снятие.
-8. Форум: создайте тему с цветным текстом, спойлером и картинкой.
-9. Админ-панель → Магазин → «Новая привилегия»: создайте привилегию (код, название, цвета, цена) и проверьте её в магазине и в выдаче игрокам.
-10. Кабинет → «Соцсети»: укажите ВКонтакте и Telegram (имя или ссылка) и посмотрите кнопки на публичной странице `/player/Ник`.
+## 🤝 Участие и лицензия
 
-## Структура
-backend/ (Spring Boot) · website/ (Next.js) · launcher/ · core/ · proxy/ · infra/ · docs/
+Правила разработки, соглашения и порядок изменений — [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Лицензия пока не выбрана: исходный код не является открытым, все права принадлежат владельцам проекта. Перед публикацией репозитория добавьте файл `LICENSE`.
+
+<div align="center">
+<sub>OSMIC не является продуктом Mojang Studios или Microsoft. Minecraft — торговая марка Mojang Studios.</sub>
+</div>

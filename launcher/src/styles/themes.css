@@ -1,0 +1,51 @@
+/* Встроенные темы. Значения — «R G B» без запятых, чтобы работал альфа-канал Tailwind. Чтобы добавить тему: блок ниже + запись в THEMES (src/lib/settings.tsx). */
+:root, :root[data-theme='nebula'] {
+  --c-bg: 13 11 20; --c-bg2: 21 18 32; --c-card: 27 23 40; --c-card2: 34 28 51; --c-line: 48 40 63;
+  --c-accent: 139 92 246; --c-accent2: 109 90 232; --c-sky: 98 182 255; --c-orbit: 155 135 232;
+  --c-ink: 245 243 250; --c-mute: 167 161 181; --c-on-accent: 255 255 255;
+}
+:root[data-theme='aqua'] {
+  --c-bg: 7 16 19; --c-bg2: 11 26 31; --c-card: 15 34 41; --c-card2: 20 43 51; --c-line: 30 60 70;
+  --c-accent: 20 184 166; --c-accent2: 13 148 136; --c-sky: 103 214 255; --c-orbit: 94 205 214;
+  --c-ink: 238 249 250; --c-mute: 144 176 184; --c-on-accent: 3 28 30;
+}
+:root[data-theme='mono'] {
+  --c-bg: 10 10 10; --c-bg2: 17 17 17; --c-card: 24 24 24; --c-card2: 31 31 31; --c-line: 46 46 46;
+  --c-accent: 232 232 232; --c-accent2: 190 190 190; --c-sky: 200 200 200; --c-orbit: 190 190 190;
+  --c-ink: 244 244 244; --c-mute: 160 160 160; --c-on-accent: 12 12 12;
+}
+:root[data-theme='crimson'] {
+  --c-bg: 18 8 9; --c-bg2: 27 14 16; --c-card: 36 19 22; --c-card2: 45 25 29; --c-line: 66 36 42;
+  --c-accent: 244 63 94; --c-accent2: 225 29 72; --c-sky: 251 146 60; --c-orbit: 240 139 160;
+  --c-ink: 251 241 242; --c-mute: 185 160 165; --c-on-accent: 255 255 255;
+}
+:root[data-theme='emerald'] {
+  --c-bg: 7 18 13; --c-bg2: 12 27 20; --c-card: 17 36 26; --c-card2: 22 46 34; --c-line: 35 69 54;
+  --c-accent: 34 197 94; --c-accent2: 22 163 74; --c-sky: 94 234 212; --c-orbit: 134 224 168;
+  --c-ink: 239 250 243; --c-mute: 150 184 165; --c-on-accent: 4 33 15;
+}
+:root[data-theme='sunset'] {
+  --c-bg: 20 11 15; --c-bg2: 30 16 21; --c-card: 40 21 27; --c-card2: 51 27 34; --c-line: 74 40 49;
+  --c-accent: 251 113 133; --c-accent2: 249 115 22; --c-sky: 251 191 36; --c-orbit: 253 164 175;
+  --c-ink: 255 244 240; --c-mute: 191 163 160; --c-on-accent: 42 10 16;
+}
+:root[data-theme='ocean'] {
+  --c-bg: 7 12 24; --c-bg2: 12 20 36; --c-card: 17 27 49; --c-card2: 22 35 63; --c-line: 36 52 89;
+  --c-accent: 59 130 246; --c-accent2: 37 99 235; --c-sky: 56 189 248; --c-orbit: 138 180 248;
+  --c-ink: 239 244 255; --c-mute: 147 164 196; --c-on-accent: 255 255 255;
+}
+:root[data-theme='sakura'] {
+  --c-bg: 19 11 18; --c-bg2: 29 16 25; --c-card: 39 21 33; --c-card2: 49 27 42; --c-line: 74 42 63;
+  --c-accent: 244 114 182; --c-accent2: 236 72 153; --c-sky: 196 181 253; --c-orbit: 245 168 208;
+  --c-ink: 255 241 248; --c-mute: 191 163 182; --c-on-accent: 43 10 28;
+}
+:root[data-theme='gold'] {
+  --c-bg: 15 12 6; --c-bg2: 23 18 9; --c-card: 32 26 13; --c-card2: 42 34 18; --c-line: 66 56 24;
+  --c-accent: 245 183 44; --c-accent2: 217 154 11; --c-sky: 253 230 138; --c-orbit: 233 196 106;
+  --c-ink: 255 248 230; --c-mute: 184 172 140; --c-on-accent: 35 24 0;
+}
+:root[data-theme='cyber'] {
+  --c-bg: 10 7 18; --c-bg2: 17 12 29; --c-card: 24 16 42; --c-card2: 31 21 54; --c-line: 51 35 90;
+  --c-accent: 224 64 251; --c-accent2: 176 38 214; --c-sky: 34 211 238; --c-orbit: 197 139 242;
+  --c-ink: 247 240 255; --c-mute: 169 155 194; --c-on-accent: 255 255 255;
+}

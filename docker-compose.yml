@@ -50,6 +50,7 @@ services:
       args:
         BACKEND_URL: http://backend:8080
     depends_on: [backend]
+    volumes: ["./downloads:/downloads:ro"]   # релизы лаунчера (см. docs/LAUNCHER.md, infra/publish-launcher.sh)
     ports: ["127.0.0.1:3000:3000"]
 volumes:
   pgdata:

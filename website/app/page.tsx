@@ -38,7 +38,7 @@ export default function Home() {
         <div className="mt-9 flex flex-wrap gap-3">
           {ready && !active && <Link href="/register" className="btn-hero btn-hero-primary">Зарегистрироваться</Link>}
           {ready && active && <Link href="/cabinet" className="btn-hero btn-hero-primary">Личный кабинет</Link>}
-          <button className="btn-hero btn-hero-ghost" disabled title="Лаунчер в разработке">Скачать лаунчер · скоро</button>
+          <Link href="/download" className="btn-hero btn-hero-ghost">Скачать лаунчер</Link>
         </div>
         <div className="mt-8 inline-flex items-center gap-3 rounded-full border border-white/10 bg-white/[0.04] py-2.5 pl-4 pr-6 backdrop-blur-md" title="Общий онлайн сети">
           <span className="relative flex h-2.5 w-2.5">

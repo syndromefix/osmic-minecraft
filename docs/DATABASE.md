@@ -1,33 +1,111 @@
 # База данных
 
-## Миграция V1
-privileges · accounts (уникальные lower(email), lower(nickname); orbit_balance >= 0) · email_verification_codes (HMAC) · sessions (SHA-256 токена) · orbit_transactions (idempotency_key UNIQUE) · audit_log.
-Файл: backend/src/main/resources/db/migration/V1__accounts_core.sql
+PostgreSQL 16. Схемой управляет **Flyway**: миграции лежат в `backend/src/main/resources/db/migration/` (`V1…V14`) и применяются автоматически при старте backend.
 
-## Миграции V2, V3
-V2: привилегии NOVA/LUNA/ASTRA/NEBULA/COSMOS, staff_positions (+ accounts.staff_position_id).
-V3: accounts.status_text, account_settings, skins (PNG BYTEA), friendships (уникальный индекс на пару через LEAST/GREATEST), profile_reactions (PK target_id+voter_id = один голос).
-Правило: применённые миграции не редактировать, только новые V-файлы.
+> **Главное правило:** применённые миграции **не редактируются**. Любое изменение схемы — новый файл `V{N+1}__описание.sql`.
 
-## Миграции V4, V5
-V4: цвета рангов (color_from/color_via/color_to + nick_color у privileges и staff_positions), вью `account_ranks` (эффективный ранг: должность заменяет привилегию), удалён staff_positions.color.
-V5: settings (стоимость и пауза смены ника), nickname_history, cosmetic_items, account_items (PK = единоразовая покупка), account_equipped, orbit_packages, payment_orders.
+- [Модель по областям](#модель-по-областям)
+- [Настройки (`settings`)](#настройки-settings)
+- [Соглашения](#соглашения)
+- [Журнал миграций](#журнал-миграций)
+- [Redis](#redis)
 
-## Миграции V6-V10
-V6: цена/описание привилегий, текстура плаща, activity_log.
-V7: roles, role_permissions, account_roles, news, seasons.
-V8: matches, match_players, stat_events (единый источник статистики), achievements, account_achievements, punishments.
-V9: guilds, guild_members (один аккаунт = одна гильдия, один лидер), guild_invites.
-V10: notifications, forum_* (categories, boards, topics, posts, reactions, subscriptions, reports, drafts, blocks, warnings) + структура форума по умолчанию, настройки уведомлений.
+## Модель по областям
 
-## Миграция V11
-cosmetic_items: image_data/type/version/animated (картинка предмета). punishments: no_buyout, bought_out. settings: unban_cost, unmute_cost. guilds: color, avatar_*, banner_*. security_codes (сброс пароля, смена почты). Стартовые плащи osmic_cape_cosmos / luna / astra (с текстурой и превью).
+### Аккаунты и безопасность
+| Таблица | Назначение |
+|---|---|
+| `accounts` | Аккаунт: уникальные `lower(email)` и `lower(nickname)`, `orbit_balance >= 0`, статус, текст статуса, привилегия и должность |
+| `email_verification_codes` | Коды подтверждения почты (хранится HMAC, не код) |
+| `security_codes` | Коды сброса пароля и смены почты |
+| `sessions` | Сессии: хранится SHA-256 токена, `revoked_at` |
+| `nickname_history` | История ников; `reverted` — возврат к прежнему нику бесплатный и не запускает кулдаун |
+| `audit_log` | Журнал действий персонала |
 
-## Миграция V12
-account_capes (право на плащ + текущий PNG), forum_images, settings: unban_enabled, unmute_enabled, cape_price (+ стартовые цены разбана 500 и размута 200), guilds.description до 2000 символов. Каталожные плащи (type='cape') скрыты (active=false), покупатели получили право на плащ.
+### Ранги и права
+| Таблица / вью | Назначение |
+|---|---|
+| `privileges` | Привилегии NOVA, LUNA, ASTRA, NEBULA, COSMOS: цвета, цена, описание |
+| `staff_positions` | Должности (`chief_admin`, `admin`, `developer`, `builder`, `moderator`, `helper`, `media`) |
+| `account_ranks` (вью) | Эффективный ранг: должность заменяет привилегию в отображении |
+| `roles`, `role_permissions`, `account_roles` | Роли и права админ-панели |
 
-## Миграция V13
-nickname_history.reverted: возврат к прежнему нику бесплатный и не запускает кулдаун платной смены.
+### Профиль и социальное
+| Таблица | Назначение |
+|---|---|
+| `account_settings` | Приватность и приём заявок |
+| `skins` | Скины (PNG, `BYTEA`), версия и модель |
+| `account_capes` | Право на плащ + текущий PNG 64×32 |
+| `friendships` | Дружба; уникальный индекс пары через `LEAST/GREATEST` |
+| `profile_reactions` | Лайки и дизлайки (PK `target_id + voter_id` = один голос) |
+| `social_links` | VK и Telegram: PK `(account_id, network)`, уникальный `(network, lower(handle))`; хранится только имя профиля |
+| `activity_log` | Лента активности |
+| `notifications` | Уведомления |
 
-## Миграция V14
-social_links (account_id, network `vk|telegram`, handle): привязка профиля к соцсетям. Первичный ключ (account_id, network), уникальный индекс (network, lower(handle)): один профиль соцсети привязывается только к одному аккаунту. Хранится только имя профиля, ссылка собирается сервером.
+### Экономика и магазин
+| Таблица | Назначение |
+|---|---|
+| `orbit_transactions` | Журнал ORBIT: `idempotency_key UNIQUE`, `balance_after` |
+| `orbit_packages`, `payment_orders` | Пакеты пополнения и заказы |
+| `cosmetic_items`, `account_items`, `account_equipped` | Косметика (в интерфейсах отключена; таблицы сохранены для Фазы C3). `account_items` — единоразовая покупка |
+
+### Статистика, достижения, наказания
+| Таблица | Назначение |
+|---|---|
+| `matches`, `match_players` | Матчи и участники (идемпотентно по `externalId`) |
+| `stat_events` | Единый источник статистики |
+| `achievements`, `account_achievements` | Достижения (автоматические по `stat_mode`/`stat_key`/`threshold` и ручные) |
+| `punishments` | Бан и мут: `no_buyout`, `bought_out`, `revoked_at` |
+| `seasons` | Сезоны лидербордов |
+
+### Гильдии
+`guilds` (цвет, аватар и баннер, уровень, опыт), `guild_members` (один аккаунт — одна гильдия, один лидер), `guild_invites`.
+
+### Форум
+`forum_categories`, `forum_boards`, `forum_topics`, `forum_posts`, `forum_reactions`, `forum_subscriptions`, `forum_reports`, `forum_drafts`, `forum_blocks`, `forum_warnings`, `forum_images`. Структура форума по умолчанию создаётся миграцией.
+
+### Контент
+`news` (`kind`: `news`, `update`, `event`), `settings` (ключ-значение).
+
+## Настройки (`settings`)
+
+Меняются в админ-панели или SQL ([OPERATIONS](OPERATIONS.md)).
+
+| Ключ | Значение |
+|---|---|
+| `nickname_change_cost` | Цена смены ника (ORBIT) |
+| `nickname_change_cooldown_days` | Пауза между платными сменами |
+| `unban_cost`, `unmute_cost` | Цена выкупа бана и мута |
+| `unban_enabled`, `unmute_enabled` | `1` — продаётся, `0` — выключено |
+| `cape_price` | Цена плаща (0 — не продаётся) |
+
+## Соглашения
+
+- **Деньги:** баланс меняется только транзакцией с блокировкой строки; каждая операция пишется в `orbit_transactions` с уникальным `idempotency_key`; цена всегда берётся из БД.
+- **Ники и почты** сравниваются без учёта регистра (`lower(...)`).
+- **Картинки** (скины, плащи, форум, гильдии, предметы) хранятся в БД как `BYTEA` и отдаются с версией для кэша. Позже их стоит вынести в файловое хранилище — бэкапы растут.
+- **`OSMIC_PEPPER`** нельзя менять после запуска: от него зависят HMAC кодов подтверждения.
+- Резервные копии и восстановление — [PRODUCTION](PRODUCTION.md#9-резервные-копии).
+
+## Журнал миграций
+
+| Миграция | Что добавляет |
+|---|---|
+| **V1** `accounts_core` | `privileges`, `accounts`, коды подтверждения, `sessions`, `orbit_transactions`, `audit_log` |
+| **V2** | Привилегии NOVA…COSMOS, `staff_positions`, `accounts.staff_position_id` |
+| **V3** | `status_text`, `account_settings`, `skins`, `friendships`, `profile_reactions` |
+| **V4** | Цвета рангов (`color_from/via/to`, `nick_color`), вью `account_ranks` |
+| **V5** `economy_shop` | `settings`, `nickname_history`, `cosmetic_items`, `account_items`, `account_equipped`, `orbit_packages`, `payment_orders` |
+| **V6** `privilege_shop_capes` | Цена и описание привилегий, текстура плаща, `activity_log` |
+| **V7** `admin_news_seasons` | `roles`, `role_permissions`, `account_roles`, `news`, `seasons` |
+| **V8** `stats_achievements_punishments` | `matches`, `match_players`, `stat_events`, `achievements`, `account_achievements`, `punishments` |
+| **V9** `guilds` | `guilds`, `guild_members`, `guild_invites` |
+| **V10** | `notifications`, таблицы форума и его структура по умолчанию |
+| **V11** | Картинки предметов, `punishments.no_buyout/bought_out`, цены разбана и размута, цвет/аватар/баннер гильдий, `security_codes` |
+| **V12** | `account_capes`, `forum_images`, `unban_enabled`, `unmute_enabled`, `cape_price`, описание гильдии до 2000 символов; каталожные плащи скрыты, покупатели получили право на плащ |
+| **V13** | `nickname_history.reverted` |
+| **V14** | `social_links` (VK и Telegram) |
+
+## Redis
+
+Redis не хранит ничего критичного — всё восстанавливается. Ключи (онлайн, лимиты, токены входа) — [ARCHITECTURE](ARCHITECTURE.md#redis-ключи).
