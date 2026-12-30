@@ -17,11 +17,13 @@ export function SecurityForm() {
   const [newEmail, setNewEmail] = useState(''); const [emailPw, setEmailPw] = useState(''); const [code, setCode] = useState('');
   const [emailStep, setEmailStep] = useState<'form' | 'code'>('form');
   const [emMsg, setEmMsg] = useState<M>(null); const [emBusy, setEmBusy] = useState(false);
+  // bcrypt учитывает только первые 72 байта; то же правило на сервере — NewPassword.
+  const nwErr = new TextEncoder().encode(nw).length > 72 ? 'Не больше 72 байт: 72 латинских символа или 36 русских букв' : '';
   if (!active) return null;
 
   async function changePassword(e: FormEvent) {
     e.preventDefault();
-    if (pwBusy) return;
+    if (pwBusy || nwErr) return;
     if (nw !== nw2) { setPwMsg({ ok: false, text: 'Новые пароли не совпадают' }); return; }
     setPwBusy(true); setPwMsg(null);
     try { await api('/me/security/password', { token, body: { currentPassword: cur, newPassword: nw } }); setCur(''); setNw(''); setNw2(''); setPwMsg({ ok: true, text: 'Пароль изменён. На других устройствах нужно войти заново.' }); }
@@ -51,9 +53,9 @@ export function SecurityForm() {
       <form onSubmit={changePassword} className="space-y-3" noValidate>
         <h3 className="card-sub">Смена пароля</h3>
         <Field label="Текущий пароль"><input className="input" type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} /></Field>
-        <Field label="Новый пароль (8–72 символа)"><input className="input" type="password" autoComplete="new-password" value={nw} onChange={(e) => setNw(e.target.value)} /></Field>
+        <Field label="Новый пароль (от 8 символов)" error={nwErr}><input className="input" type="password" autoComplete="new-password" value={nw} onChange={(e) => setNw(e.target.value)} /></Field>
         <Field label="Повторите новый пароль"><input className="input" type="password" autoComplete="new-password" value={nw2} onChange={(e) => setNw2(e.target.value)} /></Field>
-        <button className="btn btn-primary" disabled={pwBusy || !cur || nw.length < 8}>Сменить пароль</button>{note(pwMsg)}
+        <button className="btn btn-primary" disabled={pwBusy || !cur || nw.length < 8 || !!nwErr}>Сменить пароль</button>{note(pwMsg)}
       </form>
       {emailStep === 'form' ? (
         <form onSubmit={requestEmail} className="space-y-3" noValidate>
