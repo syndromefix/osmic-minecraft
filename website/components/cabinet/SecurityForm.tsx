@@ -2,6 +2,7 @@
 import { FormEvent, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { useAccounts } from '@/lib/accounts';
+import { newPasswordError } from '@/lib/password';
 import { Field } from '../Field';
 import { CardTitle } from '../ui';
 import { ShieldIcon } from '../Icons';
@@ -17,8 +18,7 @@ export function SecurityForm() {
   const [newEmail, setNewEmail] = useState(''); const [emailPw, setEmailPw] = useState(''); const [code, setCode] = useState('');
   const [emailStep, setEmailStep] = useState<'form' | 'code'>('form');
   const [emMsg, setEmMsg] = useState<M>(null); const [emBusy, setEmBusy] = useState(false);
-  // bcrypt учитывает только первые 72 байта; то же правило на сервере — NewPassword.
-  const nwErr = new TextEncoder().encode(nw).length > 72 ? 'Не больше 72 байт: 72 латинских символа или 36 русских букв' : '';
+  const nwErr = newPasswordError(nw);
   if (!active) return null;
 
   async function changePassword(e: FormEvent) {
@@ -55,7 +55,7 @@ export function SecurityForm() {
         <Field label="Текущий пароль"><input className="input" type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} /></Field>
         <Field label="Новый пароль (от 8 символов)" error={nwErr}><input className="input" type="password" autoComplete="new-password" value={nw} onChange={(e) => setNw(e.target.value)} /></Field>
         <Field label="Повторите новый пароль"><input className="input" type="password" autoComplete="new-password" value={nw2} onChange={(e) => setNw2(e.target.value)} /></Field>
-        <button className="btn btn-primary" disabled={pwBusy || !cur || nw.length < 8 || !!nwErr}>Сменить пароль</button>{note(pwMsg)}
+        <button className="btn btn-primary" disabled={pwBusy || !cur || !nw || !!nwErr}>Сменить пароль</button>{note(pwMsg)}
       </form>
       {emailStep === 'form' ? (
         <form onSubmit={requestEmail} className="space-y-3" noValidate>

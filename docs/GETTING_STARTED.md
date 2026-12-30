@@ -43,7 +43,7 @@ curl -X POST http://localhost:8080/api/v1/auth/login -H "Content-Type: applicati
   -d '{"email":"test@example.com","password":"StrongPass123"}'
 curl http://localhost:8080/api/v1/me -H "Authorization: Bearer ВАШ_ТОКЕН"
 ```
-Правила: ник `[A-Za-z0-9_]{3,16}`, пароль 8–72 символа.
+Правила: ник `[A-Za-z0-9_]{3,16}`, пароль от 8 символов, не больше 72 байт в UTF-8 (72 латинских символа или 36 русских букв).
 
 ## 3. Админ-панель
 

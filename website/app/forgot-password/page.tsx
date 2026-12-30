@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
+import { newPasswordError } from '@/lib/password';
 import { Field } from '@/components/Field';
 
 export default function ForgotPassword() {
@@ -12,8 +13,7 @@ export default function ForgotPassword() {
   const [code, setCode] = useState('');
   const [pw, setPw] = useState(''); const [pw2, setPw2] = useState('');
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
-  // bcrypt учитывает только первые 72 байта; то же правило на сервере — NewPassword.
-  const pwErr = new TextEncoder().encode(pw).length > 72 ? 'Не больше 72 байт: 72 латинских символа или 36 русских букв' : '';
+  const pwErr = newPasswordError(pw);
 
   async function sendCode(e: FormEvent) {
     e.preventDefault();
@@ -51,7 +51,7 @@ export default function ForgotPassword() {
           <Field label="Новый пароль (от 8 символов)" error={pwErr}><input className="input" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
           <Field label="Повторите пароль"><input className="input" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></Field>
           {error && <p role="alert" className="rounded-xl border border-err/30 bg-err/10 px-3.5 py-2.5 text-sm text-err">{error}</p>}
-          <button className="btn btn-primary w-full !py-3" disabled={busy || code.length !== 6 || pw.length < 8 || !!pwErr}>{busy ? 'Сохраняем…' : 'Сменить пароль'}</button>
+          <button className="btn btn-primary w-full !py-3" disabled={busy || code.length !== 6 || !pw || !!pwErr}>{busy ? 'Сохраняем…' : 'Сменить пароль'}</button>
           <p className="text-xs text-mute">После смены пароля нужно войти заново на всех устройствах.</p>
         </form>
       )}

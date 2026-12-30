@@ -24,6 +24,7 @@ class NewPasswordTest {
         ok("я".repeat(8));
     }
 
+    @Test void onlySpacesAreRejected() { assertEquals(NewPassword.Rule.BLANK, NewPassword.Rule.problem(" ".repeat(8))); }
     @Test void latinLimit() { ok("a".repeat(72)); tooLong("a".repeat(73)); }
     @Test void cyrillicLimit() { ok("я".repeat(36)); tooLong("я".repeat(36) + "a"); tooLong("я".repeat(37)); }
     @Test void emojiLimit() { ok(EMOJI.repeat(18)); tooLong(EMOJI.repeat(18) + "a"); }
@@ -39,7 +40,7 @@ class NewPasswordTest {
             assertEquals(List.of(), messages(v, "я".repeat(36)));
             assertEquals(List.of(NewPassword.Rule.TOO_LONG), messages(v, "я".repeat(37)));
             assertEquals(List.of(NewPassword.Rule.TOO_SHORT), messages(v, "a".repeat(7)));
-            assertEquals(1, messages(v, null).size());   // только @NotBlank
+            assertEquals(List.of(NewPassword.Rule.TOO_SHORT), messages(v, null));
         }
     }
 
