@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Полное удаление аккаунта. ВНИМАНИЕ: необратимо. Сначала сделайте копию: ./infra/backup.sh
-# Использование: ./infra/delete-account.sh Ник   (запускать из корня проекта)
+# Полное удаление аккаунта. ВНИМАНИЕ: необратимо. Сначала сделайте резервную копию (команду покажет скрипт).
+# Использование: ./infra/delete-account.sh Ник
+# Работает с проектом, в папке которого лежит сам скрипт, откуда бы его ни запустили.
 # Что удаляется, что остаётся и когда лучше отключить аккаунт: docs/OPERATIONS.md, раздел «Удаление аккаунта».
 set -euo pipefail
 [ $# -eq 1 ] || { echo "Использование: $0 Ник"; exit 1; }
@@ -9,9 +10,29 @@ set -euo pipefail
 valid_nick() { local LC_ALL=C; [[ $1 =~ ^[A-Za-z0-9_]{3,16}$ ]]; }
 valid_nick "$1" || { echo "Некорректный никнейм: 3–16 символов, латинские буквы, цифры и _"; exit 1; }
 
+# Контейнер выбирается один раз: сводка и удаление обращаются к нему по идентификатору.
+ROOT=$(dirname -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")")
+cd -- "$ROOT"
+CID=$(docker compose ps -q postgres)
+[[ $CID =~ ^[0-9a-f]+$ ]] || { echo "Нужен ровно один запущенный контейнер postgres для проекта в $ROOT: docker compose ps"; exit 1; }
+label() { docker inspect -f "{{index .Config.Labels \"com.docker.compose.$1\"}}" "$CID"; }
+PROJECT=$(label project)
+WORKDIR=$(label project.working_dir)
+CONTAINER=$(docker inspect -f '{{.Name}}' "$CID")
+# Имя проекта по умолчанию — имя папки, поэтому у двух копий в одноимённых папках оно совпадает.
+FOREIGN=
+if [ "$(readlink -m -- "$WORKDIR")" != "$ROOT" ]; then
+  FOREIGN=1
+  if [ -z "${COMPOSE_PROJECT_NAME:-}${COMPOSE_FILE:-}" ]; then
+    echo "Отказ: контейнер ${CONTAINER#/} (проект $PROJECT) запущен из другой папки: $WORKDIR"
+    echo "Скрипт лежит в $ROOT. Запустите скрипт из той папки, где работает нужный проект."
+    exit 1
+  fi
+fi
+
 # SQL приходит через stdin, значения — только через переменные psql (-v), в текст запроса они не вставляются.
 db() {
-  docker compose exec -T postgres sh -c \
+  docker exec -i "$CID" sh -c \
     'exec psql -X -q -A -t -v ON_ERROR_STOP=1 -v VERBOSITY=terse -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"' psql "$@"
 }
 
@@ -56,6 +77,9 @@ SQL
 [ -n "$INFO" ] || { echo "Аккаунт с никнеймом $1 не найден"; exit 1; }
 read -r ACC NICK PAID GUILD MEMBERS <<< "${INFO%%$'\n'*}"
 
+echo "Проект:               $PROJECT (папка $WORKDIR)"
+echo "Контейнер:            ${CONTAINER#/} (${CID:0:12})"
+[ -z "$FOREIGN" ] || echo "ВНИМАНИЕ: проект задан через COMPOSE_PROJECT_NAME или COMPOSE_FILE и запущен не из папки скрипта ($ROOT)"
 echo "Будет удалён аккаунт:"
 echo "${INFO#*$'\n'}"
 echo
@@ -71,7 +95,8 @@ if [ "$MEMBERS" -gt 0 ]; then
   exit 1
 fi
 [ "$GUILD" = 0 ] || echo "Игрок — единственный участник своей гильдии: она будет распущена."
-echo "Это необратимо. Резервная копия: ./infra/backup.sh"
+echo "Это необратимо. Резервная копия именно этого проекта:"
+printf '  (cd %q && COMPOSE_PROJECT_NAME=%q ./infra/backup.sh)\n' "$ROOT" "$PROJECT"
 ans=
 read -r -p "Для подтверждения введите никнейм точно как в сводке: " ans || true
 [ "$ans" = "$NICK" ] || { echo "Отмена, ничего не изменено"; exit 1; }
