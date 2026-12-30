@@ -39,13 +39,17 @@ public final class ImageSupport {
 
         if ((b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G') {
             type = "png";
-            int pos = 8;                                    // APNG: блок acTL до первого IDAT
-            while (pos + 12 <= b.length) {
-                long len = ((b[pos] & 0xFFL) << 24) | ((b[pos + 1] & 0xFFL) << 16) | ((b[pos + 2] & 0xFFL) << 8) | (b[pos + 3] & 0xFFL);
-                String name = new String(b, pos + 4, 4, java.nio.charset.StandardCharsets.ISO_8859_1);
-                if (name.equals("acTL")) { animated = true; break; }
-                if (name.equals("IDAT")) break;
-                pos += 12 + (int) Math.min(len, Integer.MAX_VALUE - 12);
+            // Блоки до первого IDAT: acTL означает APNG. Позиция в long: длина из файла (до 2^32-1) не переполнит её.
+            long pos = 8;
+            for (boolean idat = false; !idat; ) {
+                if (pos + 12 > b.length) throw bad("Файл PNG повреждён");
+                int p = (int) pos;
+                long len = ((b[p] & 0xFFL) << 24) | ((b[p + 1] & 0xFFL) << 16) | ((b[p + 2] & 0xFFL) << 8) | (b[p + 3] & 0xFFL);
+                pos += 12 + len;                            // длина, имя, данные, CRC
+                if (pos > b.length) throw bad("Файл PNG повреждён");
+                String name = new String(b, p + 4, 4, java.nio.charset.StandardCharsets.ISO_8859_1);
+                if (name.equals("acTL")) animated = true;
+                idat = name.equals("IDAT");
             }
         } else if ((b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8 && (b[2] & 0xFF) == 0xFF) {
             type = "jpg";
