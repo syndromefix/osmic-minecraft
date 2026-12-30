@@ -18,6 +18,7 @@ import javax.sql.DataSource;
 import net.osmic.backend.auth.Dtos.*;
 import net.osmic.backend.common.ApiException;
 import net.osmic.backend.common.RateLimiter;
+import org.springframework.http.HttpStatus;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -39,6 +40,8 @@ class PendingRegistrationPostgresTest {
     private static final String SCHEMA = "osmic_test_" + UUID.randomUUID().toString().replace("-", "");
     private static final String MAIL = "victim@example.com", EVIL = "attacker-pass", GOOD = "victim-pass-1";
     private static final Map<String, String> CODES = new ConcurrentHashMap<>();   // почта -> последний код
+    private static final List<String> SENT_TO = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private static final Map<String, Integer> HITS = new ConcurrentHashMap<>();
     private static AnnotationConfigApplicationContext ctx;
     private static JdbcTemplate jdbc;
     private static AuthService auth;
@@ -57,10 +60,21 @@ class PendingRegistrationPostgresTest {
         @Bean PendingAccounts pending(JdbcTemplate j) { return new PendingAccounts(j, 24); }
         @Bean AuthService auth(JdbcTemplate j, PendingAccounts p) {
             MailService mail = mock(MailService.class);
-            doAnswer(i -> CODES.put(i.<String>getArgument(0).toLowerCase(), i.getArgument(2)))
+            doAnswer(i -> { SENT_TO.add(i.getArgument(0)); return CODES.put(i.<String>getArgument(0).toLowerCase(), i.getArgument(2)); })
                     .when(mail).sendVerificationCode(anyString(), anyString(), anyString());
-            return new AuthService(j, mail, mock(RateLimiter.class), p, "p".repeat(32), 30, 10, 5, 100);
+            return new AuthService(j, mail, limiter(), p, "p".repeat(32), 30, 10, 5, 100);
         }
+    }
+
+    /** Считает как настоящий, но в памяти и без лимитов на IP: все тесты идут с одного адреса. */
+    private static RateLimiter limiter() {
+        return new RateLimiter(null) {
+            @Override public void check(String key, int max, java.time.Duration window) {
+                if (!key.contains(":ip:") && HITS.merge(key, 1, Integer::sum) > max)
+                    throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "rate_limited", "");
+            }
+            @Override public void reset(String key) { HITS.remove(key); }
+        };
     }
 
     @BeforeAll static void start() {
@@ -80,13 +94,13 @@ class PendingRegistrationPostgresTest {
         jdbc.update("DELETE FROM payment_orders");
         jdbc.update("DELETE FROM orbit_transactions");
         jdbc.update("DELETE FROM accounts");
-        CODES.clear();
+        CODES.clear(); SENT_TO.clear(); HITS.clear();
     }
 
     private static void register(String email, String password, String nick) { auth.register(new RegisterRequest(email, password, nick), "ip"); }
     private static String code(String email) { return CODES.get(email.toLowerCase()); }
     private static void verify(String email, String code, String password) { auth.verify(new VerifyRequest(email, code, password), "ip"); }
-    private static void login(String email, String password) { auth.login(new LoginRequest(email, password), "ip", "test"); }
+    private static void login(String email, String password) { auth.login(new LoginRequest(email, password), "10.0.0.1", "test"); }
     private static void fails(String expected, org.junit.jupiter.api.function.Executable e) {
         assertEquals(expected, assertThrows(ApiException.class, e).code());
     }
@@ -139,6 +153,81 @@ class PendingRegistrationPostgresTest {
         auth.resend(MAIL, "ip");
         verify(MAIL, code(MAIL), GOOD);
         assertEquals(100L, jdbc.queryForObject("SELECT orbit_balance FROM accounts WHERE nickname='Victim'", Long.class));
+    }
+
+    // ---------- адреса-двойники ----------
+    /** Строка, какой её могла сохранить прежняя версия: адрес не нормализован. */
+    private static void legacy(String email, String nick, boolean verified) {
+        jdbc.update("INSERT INTO accounts (email, nickname, password_hash, email_verified_at) VALUES (?,?,?,CASE WHEN ? THEN now() END)",
+                email, nick, new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(4).encode(GOOD), verified);
+    }
+
+    @Test void lookalikeCannotTouchPendingRegistration() {
+        register(MAIL, GOOD, "Victim");
+        String c = code(MAIL);
+        for (String fake : List.of("v\u0130ctim@example.com", "v\u0131ctim@example.com", "vi\u0307ctim@example.com", "\uFF56ictim@example.com")) {
+            fails("bad_email", () -> register(fake, EVIL, "Evil"));
+            auth.resend(fake, "ip");
+            fails("invalid_code", () -> verify(fake, c, GOOD));
+        }
+        assertEquals(List.of(MAIL), SENT_TO);
+        verify(MAIL, c, GOOD);   // код не сменился, попытки не потрачены
+        login(MAIL, GOOD);
+    }
+
+    /** Двойник, сохранённый прежней версией, тоже не выдаёт себя за обычный адрес. */
+    @Test void storedLookalikeIsNotConfirmedThroughOrdinaryAddress() {
+        legacy("v\u0130ctim@example.com", "Evil", false);
+        Assumptions.assumeTrue(jdbc.queryForObject("SELECT lower('v\u0130ctim')='victim'", Boolean.class), "другая локаль БД");
+        auth.resend(MAIL, "ip");
+        fails("already_exists", () -> register(MAIL, GOOD, "Victim"));   // мешает уникальный индекс — до очистки
+        assertEquals(List.of(), SENT_TO);
+        age("Evil", 25);
+        pending.purge();
+        register(MAIL, GOOD, "Victim");
+    }
+
+    @Test void resendUsesStoredAddress() {
+        legacy("Victim@Example.com", "Victim", false);
+        auth.resend("VICTIM@example.COM", "ip");
+        assertEquals(List.of("Victim@Example.com"), SENT_TO);
+    }
+
+    @Test void emailLimitCountsAllSpellings() {
+        for (String e : List.of("user@example.com", "USER@example.com", "user@EXAMPLE.com", "user@e\u00ADxample.com", "user@\uFF45xample.com"))
+            register(e, GOOD, "Victim");
+        fails("rate_limited", () -> register("User@Example.com", GOOD, "Victim"));
+        register("other@example.com", GOOD, "Other");
+    }
+
+    @Test void cyrillicDomainIsOneAddressInAnySpelling() {
+        String puny = "user@xn--e1afmkfd.xn--p1ai";
+        register("user@Пример.РФ", GOOD, "Cyr");
+        assertEquals(List.of(puny), SENT_TO);
+        register(puny, GOOD, "Cyr");
+        verify("user@пример.рф", code(puny), GOOD);
+        assertEquals("user@пример.рф", auth.login(new LoginRequest("user@ПРИМЕР.рф", GOOD), "ip", "t").account().email());
+        login(puny, GOOD);
+        fails("already_exists", () -> register("user@пример.рф", EVIL, "Evil"));
+    }
+
+    @Test void legacyAccountsStillLogInAndKeepTheirAddress() {
+        legacy("User@Example.com", "Mixed", true);
+        legacy("user@Пример.рф", "Cyr", true);
+        legacy("почта@example.com", "CyrLocal", true);
+        login("user@example.com", GOOD);
+        login("user@пример.рф", GOOD);
+        login("почта@example.com", GOOD);
+        fails("already_exists", () -> register("user@xn--e1afmkfd.xn--p1ai", EVIL, "Evil"));
+        fails("already_exists", () -> register("user@example.com", EVIL, "Evil"));
+    }
+
+    @Test void loginLimitCountsLookalikes() {
+        legacy("kim@example.com", "Kim", true);
+        for (int i = 0; i < 5; i++) fails("bad_credentials", () -> login("kim@example.com", EVIL));
+        fails("rate_limited", () -> login("KIM@example.com", EVIL));
+        if (jdbc.queryForObject("SELECT lower('\u212Aim')='kim'", Boolean.class))
+            fails("rate_limited", () -> login("\u212Aim@example.com", EVIL));
     }
 
     // ---------- никнеймы и одновременные запросы ----------
@@ -240,13 +329,18 @@ class PendingRegistrationPostgresTest {
                 Long.class, UUID.randomUUID().toString().substring(0, 8));
         jdbc.update("INSERT INTO payment_orders (account_id, package_id, orbit_total, amount_minor, currency) SELECT id, ?, 1, 1, 'RUB' FROM accounts WHERE nickname='HasOrder'", pack);
 
+        // Ничто, кроме отметки о подтверждении, этот аккаунт не защищает: стартовых ORBIT по умолчанию нет.
+        legacy("bare@example.com", "BareVerified", true);
+        age("BareVerified", 24 * 365);
+
         assertEquals(1, pending.purge());
         assertEquals(0, count("Stale"));
-        for (String n : List.of("Fresh", "LiveCode", "Disabled", "HasOrbit", "HasOrder", "Verified")) assertEquals(1, count(n), n);
+        for (String n : List.of("BareVerified", "Fresh", "LiveCode", "Disabled", "HasOrbit", "HasOrder", "Verified")) assertEquals(1, count(n), n);
         assertEquals(0, pending.purge());
 
         fails("already_exists", () -> register("Disabled@example.com", GOOD, "Other"));
         fails("already_exists", () -> register(MAIL, GOOD, "HasOrbit"));
+        fails("already_exists", () -> register(MAIL, GOOD, "BareVerified"));
     }
 
     @Test void purgeSurvivesUnknownForeignKey() {

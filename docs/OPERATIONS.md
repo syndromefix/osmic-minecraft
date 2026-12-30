@@ -41,6 +41,8 @@ docker compose exec postgres psql -U osmic -d osmic -c "INSERT INTO orbit_packag
 ## Аккаунты
 ```bash
 # подтвердить почту вручную (если письмо не дошло)
+# ВНИМАНИЕ: команда обходит проверку пароля. На чужую почту мог зарегистрироваться посторонний, и тогда аккаунт достанется ему.
+# Выполняйте, только если точно знаете, кто создал эту регистрацию; иначе пусть владелец почты зарегистрируется заново.
 docker compose exec postgres psql -U osmic -d osmic -c "UPDATE accounts SET email_verified_at=now() WHERE lower(email)=lower('user@example.com');"
 # отключить / включить аккаунт (отключённый не может войти; сессии завершить)
 docker compose exec postgres psql -U osmic -d osmic -c "UPDATE accounts SET status='disabled' WHERE lower(nickname)=lower('Ник');"
