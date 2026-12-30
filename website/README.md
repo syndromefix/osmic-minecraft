@@ -1,6 +1,6 @@
 # website — сайт OSMIC
 
-**Стек:** Next.js 14 (App Router) · React 18 · TypeScript · Tailwind · skinview3d (3D-скин и плащ).
+**Стек:** Next.js 15 (App Router) · React 19 · TypeScript · Tailwind · skinview3d (3D-скин и плащ).
 Все запросы идут на `/api`; Next проксирует их на backend (`BACKEND_URL`, см. `next.config.mjs`), поэтому CORS не нужен.
 
 ```bash

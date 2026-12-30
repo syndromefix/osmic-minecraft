@@ -6,8 +6,8 @@ import { getRelease, releaseFilePath } from '@/lib/launcher';
 export const dynamic = 'force-dynamic';
 
 /** Скачивание установщика. Отдаются только файлы из latest.json (белый список), путь собирается из basename. */
-export async function GET(_req: Request, { params }: { params: { name: string } }) {
-  const name = decodeURIComponent(params.name);
+export async function GET(_req: Request, { params }: { params: Promise<{ name: string }> }) {
+  const name = decodeURIComponent((await params).name);
   const rel = await getRelease();
   if (!rel || !Object.values(rel.files).some((f) => f?.name === name)) return new Response('Файл не найден', { status: 404 });
   const p = releaseFilePath(name);

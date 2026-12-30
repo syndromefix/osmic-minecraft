@@ -10,8 +10,9 @@ export function generateStaticParams() {
   return MODES.map((m) => ({ slug: m.code }));
 }
 
-export default function ModePage({ params }: { params: { slug: string } }) {
-  const mode = modeByCode(params.slug);
+export default async function ModePage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const mode = modeByCode(slug);
   if (!mode) notFound();
 
   return (

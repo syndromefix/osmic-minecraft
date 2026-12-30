@@ -15,7 +15,7 @@ OSMIC — монорепозиторий. Один **backend** (модульны
 ```mermaid
 flowchart TB
     subgraph Clients["Клиенты"]
-        W["Сайт · Next.js 14"]
+        W["Сайт · Next.js 15"]
         L["Лаунчер · Tauri 2"]
         M["Клиентский мод · Fabric (план)"]
     end

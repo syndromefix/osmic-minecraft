@@ -38,7 +38,7 @@ function FileBlock({ c, f, recommended }: { c: Card; f: ReleaseFile; recommended
 
 export default async function DownloadPage() {
   const rel = await getRelease();
-  const ua = headers().get('user-agent') ?? '';
+  const ua = (await headers()).get('user-agent') ?? '';
   const myOs: 'windows' | 'linux' | null = /Windows/i.test(ua) ? 'windows' : /Linux/i.test(ua) && !/Android/i.test(ua) ? 'linux' : null;
 
   return (
