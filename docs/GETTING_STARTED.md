@@ -84,7 +84,7 @@ Get-Content infra\dev-seed-shop.sql | docker compose exec -T postgres psql -U os
 
 ## 6. Запуск без Docker
 
-**Backend:** нужны JDK 21, Gradle 8.10, запущенные PostgreSQL и Redis (`docker compose up postgres redis mailhog`) и переменные из `.env` (`OSMIC_PEPPER` обязателен):
+**Backend:** нужны JDK 21, Gradle 8.14, запущенные PostgreSQL и Redis (`docker compose up postgres redis mailhog`) и переменные из `.env` (`OSMIC_PEPPER` обязателен):
 ```bash
 cd backend && gradle bootRun      # тесты: gradle test
 ```

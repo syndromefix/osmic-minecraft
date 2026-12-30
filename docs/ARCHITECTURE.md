@@ -23,7 +23,7 @@ flowchart TB
         N["nginx · HTTPS"]
     end
     subgraph Platform["Платформа"]
-        B["Backend · Spring Boot 3.3 · Java 21"]
+        B["Backend · Spring Boot 4.1 · Java 21"]
         PG[("PostgreSQL 16<br/>данные + Flyway")]
         R[("Redis 7<br/>лимиты, онлайн, токены входа")]
     end

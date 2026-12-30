@@ -2,7 +2,7 @@
 
 Единственный источник правды для сайта, лаунчера и игровых серверов: аккаунты, экономика ORBIT, профили, форум, статистика, выдача токенов входа.
 
-**Стек:** Java 21 · Spring Boot 3.3 · JDBC · Flyway · PostgreSQL 16 · Redis 7 · Gradle.
+**Стек:** Java 21 · Spring Boot 4.1 · JDBC · Flyway · PostgreSQL 16 · Redis 7 · Gradle.
 
 ```bash
 ./gradlew bootRun      # Windows: gradlew.bat bootRun (нужны PostgreSQL и Redis: docker compose up postgres redis mailhog)

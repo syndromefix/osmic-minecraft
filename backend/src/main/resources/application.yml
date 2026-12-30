@@ -2,6 +2,8 @@ server:
   port: 8080
   forward-headers-strategy: native   # за nginx; реальный IP клиента для rate limit
 spring:
+  jackson:
+    use-jackson2-defaults: true   # прежний формат JSON: порядок полей и пропущенные числа = 0 (игровые серверы могут их не присылать)
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/osmic}
     username: ${DB_USER:osmic}
