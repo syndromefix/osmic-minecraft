@@ -104,9 +104,14 @@ crontab -e                           # раз в сутки в 04:00:
 cd /opt/osmic
 ./infra/backup.sh                                                       # всегда сначала копия!
 # загрузите новые файлы проекта (не затирая .env, infra/certs и backups)
+sed -i 's/YOUR_DOMAIN/osmic.example/g' infra/nginx.conf                  # новый шаблон снова без домена: подставьте свой, как в разделе 5
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm --no-deps nginx nginx -t \
+  && docker compose -f docker-compose.yml -f docker-compose.prod.yml restart nginx
 docker compose logs backend --tail 50
 ```
+Перезапуск nginx обязателен, если изменился `infra/nginx.conf`: ни `up -d --build`, ни `nginx -s reload` не подхватывают заменённый файл, и сервер продолжает работать по старым правилам. Если `nginx -t` сообщает об ошибке, перезапуска не будет: исправьте файл и повторите команду.
+
 Миграции применяются сами. Откат: `./infra/restore.sh` последней копии и возврат прежних файлов проекта. Не редактируйте уже применённые файлы `V*.sql`, только добавляйте новые.
 
 ## 11. Мониторинг и обслуживание
