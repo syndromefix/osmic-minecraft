@@ -20,10 +20,11 @@ PROJECT=$(label project)
 WORKDIR=$(label project.working_dir)
 CONTAINER=$(docker inspect -f '{{.Name}}' "$CID")
 # Имя проекта по умолчанию — имя папки, поэтому у двух копий в одноимённых папках оно совпадает.
+# Чужую папку разрешает только явный COMPOSE_PROJECT_NAME. COMPOSE_FILE задают ради production-файла, это не выбор проекта.
 FOREIGN=
 if [ "$(readlink -m -- "$WORKDIR")" != "$ROOT" ]; then
   FOREIGN=1
-  if [ -z "${COMPOSE_PROJECT_NAME:-}${COMPOSE_FILE:-}" ]; then
+  if [ -z "${COMPOSE_PROJECT_NAME:-}" ]; then
     echo "Отказ: контейнер ${CONTAINER#/} (проект $PROJECT) запущен из другой папки: $WORKDIR"
     echo "Скрипт лежит в $ROOT. Запустите скрипт из той папки, где работает нужный проект."
     exit 1
@@ -79,7 +80,7 @@ read -r ACC NICK PAID GUILD MEMBERS <<< "${INFO%%$'\n'*}"
 
 echo "Проект:               $PROJECT (папка $WORKDIR)"
 echo "Контейнер:            ${CONTAINER#/} (${CID:0:12})"
-[ -z "$FOREIGN" ] || echo "ВНИМАНИЕ: проект задан через COMPOSE_PROJECT_NAME или COMPOSE_FILE и запущен не из папки скрипта ($ROOT)"
+[ -z "$FOREIGN" ] || echo "ВНИМАНИЕ: проект задан через COMPOSE_PROJECT_NAME и запущен не из папки скрипта ($ROOT)"
 echo "Будет удалён аккаунт:"
 echo "${INFO#*$'\n'}"
 echo
@@ -96,7 +97,14 @@ if [ "$MEMBERS" -gt 0 ]; then
 fi
 [ "$GUILD" = 0 ] || echo "Игрок — единственный участник своей гильдии: она будет распущена."
 echo "Это необратимо. Резервная копия именно этого проекта:"
-printf '  (cd %q && COMPOSE_PROJECT_NAME=%q ./infra/backup.sh)\n' "$ROOT" "$PROJECT"
+if [ -z "${COMPOSE_PROJECT_NAME:-}" ]; then
+  printf '  (cd %q && COMPOSE_PROJECT_NAME=%q ./infra/backup.sh)\n' "$ROOT" "$PROJECT"
+else
+  # backup.sh хранит в backups/ только 14 последних osmic_*.dump: копия другого проекта вытеснила бы копии этого.
+  printf "  (mkdir -p %q && docker exec %s sh -c 'pg_dump -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -Fc' > %q)\n" \
+    "$ROOT/backups" "${CID:0:12}" "$ROOT/backups/delete-account_${PROJECT}_$(date +%F_%H%M%S).dump"
+  echo "  Этот файл не удаляется автоматически: уберите его, когда он станет не нужен."
+fi
 ans=
 read -r -p "Для подтверждения введите никнейм точно как в сводке: " ans || true
 [ "$ans" = "$NICK" ] || { echo "Отмена, ничего не изменено"; exit 1; }
