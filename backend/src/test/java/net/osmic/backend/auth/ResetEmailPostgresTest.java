@@ -224,6 +224,20 @@ class ResetEmailPostgresTest {
         assertEquals("owner@mail.test", emailOf(id));
     }
 
+    /** Старый аккаунт с кириллицей в имени: письма на такой адрес не доходят, сброса нет, но сменить почту можно. */
+    @Test void legacyNonAsciiNameCannotResetButCanChangeEmail() {
+        UUID id = account("почта@mail.test", "Legacy");
+        security.requestReset("почта@mail.test", "ip");
+        assertEquals(List.of(), SENT);
+        fails("invalid_code", () -> security.reset("почта@mail.test", "000000", NEW, "ip"));
+        security.requestEmailChange(id, "fresh@mail.test", OLD);
+        security.confirmEmailChange(id, lastCode());
+        assertEquals("fresh@mail.test", emailOf(id));
+        security.requestReset("fresh@mail.test", "ip");
+        security.reset("fresh@mail.test", lastCode(), NEW, "ip");
+        assertTrue(passwordIs(id, NEW));
+    }
+
     /** Код, выданный прежней версией на адрес-двойник, после обновления не действует. */
     @Test void oldCodeForLookalikeIsRefused() {
         UUID id = account("owner@mail.test", "Owner");
