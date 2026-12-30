@@ -123,7 +123,8 @@ df -h                                     # место на диске
 - [ ] Все секреты в `.env` случайные и уникальные; `OSMIC_REACTION_MIN_AGE_HOURS=24`.
 - [ ] Реальная почта отправляет коды (зарегистрируйте тестовый аккаунт с внешней почтой).
 - [ ] HTTPS работает, HTTP перенаправляется на HTTPS.
-- [ ] `https://ваш-домен/api/v1/internal/matches` и `/api/v1/internal/launcher/verify` отвечают 404 (внутренний API закрыт nginx).
+- [ ] `https://ваш-домен/api/v1/internal/matches` и `/api/v1/internal/launcher/verify` отвечают 404 (внутренний API закрыт nginx). Так же отвечают обходные формы: `/api/v1/internal;x/matches`, `/api/v1;x/internal/matches`, `/API/v1/internal/matches`, `/_next/image?w=640&q=75&url=%2Fapi%2Fv1%2Finternal%2Fmatches`.
+  Проверяйте `curl -i --path-as-is` с путём в кавычках: 404 должна быть страницей nginx, а не JSON от backend.
 - [ ] Порты 5432, 6379, 8080, 3000 недоступны снаружи (проверка: `nmap` с другого компьютера или онлайн-сканер).
 - [ ] Восстановление из резервной копии проверено.
 - [ ] Включена защита от DDoS (CDN/провайдер).
