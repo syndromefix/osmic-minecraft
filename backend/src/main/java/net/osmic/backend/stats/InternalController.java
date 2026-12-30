@@ -81,10 +81,10 @@ public class InternalController {
         }
     }
 
-    /** Активные бан/мут игрока — для проверки при входе. */
+    /** Активные бан/мут игрока — для проверки при входе. Отключённый аккаунт отдаётся как бан, 404 — неизвестный игрок. */
     @GetMapping("/punishments/active")
     public List<PunishmentDto> active(@RequestHeader(value = "X-Osmic-Server-Key", required = false) String key, @RequestParam String nickname) {
-        auth(key); return punishments.active(players.requireId(nickname));
+        auth(key); return punishments.activeForServer(nickname);
     }
 
     // ---------- гильдии: создаются ТОЛЬКО из игры ----------

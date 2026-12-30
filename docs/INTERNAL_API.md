@@ -59,7 +59,22 @@
 **`POST /internal/presence`** — `{ "nickname": "Tester", "online": true, "mode": "bedwars" }`. Ставит статус «в сети» (живёт 90 секунд — обновляйте раз в минуту), текущий режим и пишет вход/выход в ленту активности. `online: false` снимает статус.
 
 ## GET /api/v1/internal/punishments/active?nickname=Tester
-Активные бан и мут игрока для проверки при входе и в чате: список `{type, reason, scope, issuedBy, issuedAt, expiresAt, status}`. Снятое наказание (в том числе выкупленное игроком за ORBIT) пропадает из списка.
+Активные баны и муты игрока для проверки при входе и в чате: список `{type, reason, scope, issuedBy, issuedAt, expiresAt, status, boughtOut}`. Возвращаются **все** действующие баны и муты, без ограничения количества; предупреждения, кики, истёкшие и снятые наказания (в том числе выкупленные игроком за ORBIT) не возвращаются.
+
+```json
+[ { "type": "ban", "reason": "Читы", "scope": "network", "issuedBy": "Admin", "issuedAt": "2026-11-14T12:30:00Z", "expiresAt": null, "status": "active", "boughtOut": false } ]
+```
+- `expiresAt: null` — бессрочно. `scope` — `network` (вся сеть) или код режима.
+- **Отключённый аккаунт** (в админ-панели) отдаётся как бан: первым в списке идёт `type: "ban"`, `scope: "network"`, `reason: "Аккаунт отключён администрацией"`, `issuedBy: null`, `expiresAt: null`, за ним — настоящие наказания. В базе такой записи нет: `issuedAt` — момент запроса, и он меняется от запроса к запросу. Отдельно проверять статус аккаунта не нужно, достаточно искать в ответе `ban`.
+
+| Ответ | Что значит | Что делать при входе |
+|---|---|---|
+| 200, есть `ban` для `network` или этого режима | вход запрещён | не пускать, показать `reason` |
+| 200, такого бана нет | действующего бана нет | пускать; `mute` применять в чате |
+| 404 `not_found` | **неизвестный игрок**: ник не зарегистрирован или почта не подтверждена | не пускать; это **не** «бана нет» |
+| 401 `bad_key`, 503 `internal_disabled`, 5xx, таймаут, нет связи | проверка **не выполнена** | не пускать и повторить; не считать, что бана нет |
+
+«Бана нет» — это только ответ 200 без подходящего `ban`.
 
 ## POST /api/v1/internal/launcher/verify — проверка токена входа
 
@@ -73,6 +88,7 @@
 ```
 - Токен **одноразовый**: при первой проверке он погашается, повторная даёт 401 `invalid_token`. Срок жизни — 120 секунд с момента выдачи (`POST /me/launcher-session`).
 - 401 `invalid_token` — токен неверный, просрочен или уже использован; 401 `bad_key` / 503 `internal_disabled` — ключ сервера.
+- **Баны здесь не проверяются**, статус аккаунта тоже: ответ 200 подтверждает только личность игрока. Токен, выданный до бана или отключения аккаунта, действует до конца своего срока. После успешной проверки токена отдельно запросите [`/internal/punishments/active`](#get-apiv1internalpunishmentsactivenicknametester) с полученным ником и только потом пускайте игрока.
 - Backend хранит только SHA-256 токена (`osmic:launch:token:{хеш}` в Redis).
 
 Как игра получает токен: лаунчер передаёт его в переменной окружения `OSMIC_LAUNCH_TOKEN` (режим — в `OSMIC_TARGET_MODE`). Клиентский мод (Фаза C2) отправит токен прокси при входе; до мода его можно читать самим плагином/прокси из согласованного канала.
@@ -107,6 +123,7 @@ curl -X POST $API/online -H "X-Osmic-Server-Key: $KEY" -H 'Content-Type: applica
 curl -X POST $API/presence -H "X-Osmic-Server-Key: $KEY" -H 'Content-Type: application/json' -d '{"nickname":"Tester","online":true,"mode":"bedwars"}'
 curl -X POST $API/guilds -H "X-Osmic-Server-Key: $KEY" -H 'Content-Type: application/json' \
   -d '{"leader":"Tester","name":"Red Wolves","tag":"RED","color":"red","emblem":"🐺"}'
+curl "$API/punishments/active?nickname=Tester" -H "X-Osmic-Server-Key: $KEY"   # → [] или список; неизвестный ник → 404
 ```
 
 **Токен входа** (нужна сессия игрока: `login` → `token`):
