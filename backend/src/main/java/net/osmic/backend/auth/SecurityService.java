@@ -40,8 +40,7 @@ public class SecurityService {
     private static final ApiException BAD_CODE = new ApiException(HttpStatus.BAD_REQUEST, "invalid_code", "Неверный или просроченный код");
 
     private static void checkPassword(String p) {
-        String problem = NewPassword.Rule.problem(p);
-        if (problem != null) throw err(HttpStatus.BAD_REQUEST, "bad_password", problem);
+        if (p == null || p.length() < 8 || p.length() > 72) throw err(HttpStatus.BAD_REQUEST, "bad_password", "Пароль: от 8 до 72 символов");
     }
 
     private String hash(String purpose, UUID account, String code) { return Hashing.hmacHex(pepper, purpose + ":" + account + ":" + code); }

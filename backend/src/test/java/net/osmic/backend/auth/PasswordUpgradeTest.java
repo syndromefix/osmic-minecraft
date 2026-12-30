@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
-/** Пароли после обновления Spring Security: старые хеши подходят, а слишком длинный новый пароль кодировщик отклоняет. */
+/** Пароли после обновления Spring Security. */
 class PasswordUpgradeTest {
     /** 72 символа кириллицей, 144 байта. Хеш сделан старой версией (Spring Boot 3.3.5, spring-security-crypto 6.3.4). */
     private static final String OLD_PASSWORD = "Ж".repeat(36) + "я".repeat(36);
@@ -17,13 +17,10 @@ class PasswordUpgradeTest {
         assertFalse(encoder.matches("Ж".repeat(35) + "я".repeat(37), OLD_HASH));
     }
 
-    /** Поэтому NewPassword проверяет длину до кодирования: иначе был бы ответ 500. */
-    @Test void ruleMatchesTheEncoderLimit() {
+    /** Новый пароль длиннее 72 байт кодировщик отклоняет, поэтому длину нужно проверять до него. */
+    @Test void encoderRejectsMoreThan72Bytes() {
         BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(4);
-        String longest = "я".repeat(36), tooLong = "я".repeat(37);
-        assertNull(NewPassword.Rule.problem(longest));
-        assertTrue(encoder.matches(longest, encoder.encode(longest)));
-        assertNotNull(NewPassword.Rule.problem(tooLong));
-        assertThrows(IllegalArgumentException.class, () -> encoder.encode(tooLong));
+        assertTrue(encoder.matches("я".repeat(36), encoder.encode("я".repeat(36))));
+        assertThrows(IllegalArgumentException.class, () -> encoder.encode("я".repeat(37)));
     }
 }

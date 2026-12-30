@@ -14,7 +14,7 @@ public final class Dtos {
 
     public record RegisterRequest(
             @NotBlank @Email @Pattern(regexp = EMAIL_REGEX, message = "Некорректный адрес почты") @Size(max = 254) String email,
-            @NotBlank @NewPassword String password,
+            @NotBlank @Size(min = 8, max = 72, message = "Пароль: от 8 до 72 символов") String password,
             @NotBlank @Pattern(regexp = "^[A-Za-z0-9_]{3,16}$",
                     message = "Никнейм: 3-16 символов, латиница, цифры, _") String nickname) {}
 
