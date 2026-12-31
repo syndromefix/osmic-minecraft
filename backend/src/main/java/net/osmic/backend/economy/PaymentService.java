@@ -61,6 +61,8 @@ public class PaymentService {
     /**
      * Подтверждение платежа от провайдера. Подпись: hex HMAC-SHA256 от сырого тела с секретом из окружения.
      * Идемпотентно: повторный вызов не зачисляет ORBIT второй раз. Сумма проверяется по заказу в БД.
+     * failed не окончателен: игрок может оплатить тот же заказ со второй попытки, а события — прийти не по порядку.
+     * Окончателен только paid.
      */
     @Transactional
     public void webhook(String rawBody, String signature) {
@@ -86,7 +88,7 @@ public class PaymentService {
 
         List<Object[]> upd = jdbc.query("""
                 UPDATE payment_orders SET status='paid', paid_at=now(), provider_payment_id=?
-                WHERE id=? AND status='pending' AND amount_minor=? AND currency=? RETURNING account_id, orbit_total""",
+                WHERE id=? AND status IN ('pending','failed') AND amount_minor=? AND currency=? RETURNING account_id, orbit_total""",
                 (rs, i) -> new Object[]{rs.getObject(1, UUID.class), rs.getLong(2)},
                 ev.providerPaymentId(), orderId, ev.amountMinor(), ev.currency());
         if (upd.isEmpty()) {
