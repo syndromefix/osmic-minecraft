@@ -3,9 +3,11 @@ package net.osmic.backend.stats;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import net.osmic.backend.admin.PermissionService;
 import net.osmic.backend.common.ApiException;
 import net.osmic.backend.common.AuditService;
@@ -13,6 +15,7 @@ import net.osmic.backend.profile.ProfileDtos.PageDto;
 import net.osmic.backend.stats.StatsDtos.PunishmentDto;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +23,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class PunishmentService {
     static final String STATUS_SQL = "CASE WHEN p.revoked_at IS NOT NULL THEN 'revoked' WHEN p.expires_at IS NOT NULL AND p.expires_at <= now() THEN 'expired' ELSE 'active' END";
     private static final Set<String> TYPES = Set.of("ban", "mute", "kick", "warn");
+    private static final Pattern NICK = Pattern.compile("^[A-Za-z0-9_]{3,16}$");
+    static final String DISABLED_REASON = "Аккаунт отключён администрацией";
+    private static final String DTO_SQL = "SELECT p.type, p.reason, p.scope, i.nickname, p.issued_at, p.expires_at, " + STATUS_SQL + ", p.bought_out"
+            + " FROM punishments p LEFT JOIN accounts i ON i.id=p.issued_by";
+    private static final RowMapper<PunishmentDto> DTO_MAPPER = (rs, n) -> new PunishmentDto(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
+            rs.getTimestamp(5).toInstant(), rs.getTimestamp(6) == null ? null : rs.getTimestamp(6).toInstant(), rs.getString(7), rs.getBoolean(8));
+
+    record Account(UUID id, String status) {}
+
     private final JdbcTemplate jdbc;
     private final AuditService audit;
     private final PermissionService perms;
@@ -30,18 +42,41 @@ public class PunishmentService {
 
     /** Публичный список: служебная заметка (internal_note) не отдаётся. */
     public List<PunishmentDto> publicList(UUID account) {
-        return jdbc.query("SELECT p.type, p.reason, p.scope, i.nickname, p.issued_at, p.expires_at, " + STATUS_SQL + ", p.bought_out"
-                        + " FROM punishments p LEFT JOIN accounts i ON i.id=p.issued_by"
-                        + " WHERE p.account_id=? ORDER BY p.issued_at DESC LIMIT 100",
-                (rs, n) -> new PunishmentDto(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
-                        rs.getTimestamp(5).toInstant(), rs.getTimestamp(6) == null ? null : rs.getTimestamp(6).toInstant(), rs.getString(7), rs.getBoolean(8)),
-                account);
+        return jdbc.query(DTO_SQL + " WHERE p.account_id=? ORDER BY p.issued_at DESC LIMIT 100", DTO_MAPPER, account);
     }
 
-    /** Активные бан/мут для игровых серверов. */
+    /**
+     * Активные баны и муты для игровых серверов. Отбор целиком в SQL и без LIMIT: иначе действующий бан
+     * мог бы скрыться за более новыми записями.
+     */
     public List<PunishmentDto> active(UUID account) {
-        return publicList(account).stream().filter(p -> "active".equals(p.status()) && ("ban".equals(p.type()) || "mute".equals(p.type()))).toList();
+        return jdbc.query(DTO_SQL + " WHERE p.account_id=? AND p.type IN ('ban','mute') AND p.revoked_at IS NULL"
+                + " AND (p.expires_at IS NULL OR p.expires_at > now()) ORDER BY p.issued_at DESC", DTO_MAPPER, account);
     }
+
+    /**
+     * Проверка при входе на игровой сервер. В отличие от PlayerService.requireId находит и отключённые аккаунты:
+     * для них первым в списке идёт бан {@link #DISABLED_REASON}, которого нет в таблице punishments.
+     * Поэтому серверу достаточно искать в ответе ban. 404 — только если игрока с таким ником нет
+     * (или он не подтвердил почту).
+     */
+    public List<PunishmentDto> activeForServer(String nickname) {
+        if (nickname == null || !NICK.matcher(nickname).matches()) throw playerNotFound();
+        List<Account> found = jdbc.query("SELECT id, status FROM accounts WHERE lower(nickname)=lower(?)"
+                        + " AND (email_verified_at IS NOT NULL OR status<>'active')",
+                (rs, n) -> new Account(rs.getObject(1, UUID.class), rs.getString(2)), nickname);
+        if (found.isEmpty()) throw playerNotFound();
+        Account account = found.get(0);
+        List<PunishmentDto> real = active(account.id());
+        if ("active".equals(account.status())) return real;
+        List<PunishmentDto> all = new ArrayList<>(real.size() + 1);
+        // Время отключения в БД не хранится, поэтому issuedAt — момент проверки.
+        all.add(new PunishmentDto("ban", DISABLED_REASON, "network", null, Instant.now(), null, "active", false));
+        all.addAll(real);
+        return all;
+    }
+
+    private static ApiException playerNotFound() { return new ApiException(HttpStatus.NOT_FOUND, "not_found", "Игрок не найден"); }
 
     @Transactional
     public void issue(UUID actor, UUID target, String type, String reason, String scope, Integer durationHours, String note, boolean noBuyout) {
