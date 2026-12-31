@@ -36,14 +36,14 @@ export function Header() {
     <header className="sticky top-0 z-40 px-3 pt-3 sm:px-4">
       <div className={`mx-auto max-w-6xl rounded-2xl border transition duration-300 ${scrolled ? 'border-white/10 bg-bg/75 shadow-soft' : 'border-white/[0.06] bg-bg/40'} backdrop-blur-xl`}>
         <div className="flex h-14 items-center gap-3 px-3 sm:px-4">
-          <Link href="/" className="flex items-center" aria-label="OSMIC">
+          <Link href="/" className="flex shrink-0 items-center" aria-label="OSMIC">
             <BrandImage src={BRAND.logo} alt="OSMIC" className="h-8 w-auto"
               fallback={<span className="text-lg font-black tracking-[0.18em]">OS<span className="text-accent">MIC</span></span>} />
           </Link>
-          <nav className="ml-3 hidden items-center gap-0.5 lg:flex" aria-label="Основная навигация">
+          <nav className="ml-1 hidden items-center gap-0.5 lg:flex xl:ml-3" aria-label="Основная навигация">
             {NAV.map((n) => (
               <Link key={n.label} href={n.href} aria-current={isActive(n.match) ? 'page' : undefined}
-                className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${isActive(n.match) ? 'bg-white/[0.09] text-ink' : 'text-mute hover:bg-white/[0.05] hover:text-ink'}`}>
+                className={`whitespace-nowrap rounded-full px-2 py-1.5 text-sm font-medium transition xl:px-3.5 ${isActive(n.match) ? 'bg-white/[0.09] text-ink' : 'text-mute hover:bg-white/[0.05] hover:text-ink'}`}>
                 {n.label}
               </Link>
             ))}

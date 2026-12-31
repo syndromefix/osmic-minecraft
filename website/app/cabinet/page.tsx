@@ -34,7 +34,7 @@ export default function Cabinet() {
         <div className="flex flex-wrap items-center gap-6">
           <PlayerHead nick={me.nickname} skinVersion={me.skinVersion} size={96} />
           <div className="min-w-0 flex-1">
-            <h1 className="text-3xl font-black tracking-tight sm:text-4xl"><RankNick nick={me.nickname} rank={me.rank} /></h1>
+            <h1 className="text-2xl font-black tracking-tight [overflow-wrap:anywhere] sm:text-4xl"><RankNick nick={me.nickname} rank={me.rank} /></h1>
             <div className="mt-2 flex flex-wrap items-center gap-2"><RankBadge rank={me.rank} /><span className="text-xs text-mute">с {new Date(me.registeredAt).toLocaleDateString('ru-RU')}</span></div>
             <Link href={`/player/${me.nickname}`} className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-sky transition hover:gap-2.5">Открыть публичный профиль <ArrowRightIcon size={15} /></Link>
           </div>

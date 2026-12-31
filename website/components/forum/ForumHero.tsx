@@ -18,7 +18,7 @@ export function ForumHero({ crumbs, title, subtitle, icon, actions, chips }: {
       </nav>
       <div className="flex flex-wrap items-center gap-5">
         {icon && <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/[0.06] text-accent ring-1 ring-white/10">{icon}</span>}
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
           <h1 className="text-2xl font-black leading-tight tracking-tight sm:text-4xl">{title}</h1>
           {subtitle && <p className="mt-2 max-w-2xl text-sm text-mute sm:text-base">{subtitle}</p>}
           {chips && <div className="mt-4 flex flex-wrap gap-2">{chips}</div>}

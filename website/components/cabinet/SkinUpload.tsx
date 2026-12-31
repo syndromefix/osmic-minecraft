@@ -90,8 +90,8 @@ export function SkinUpload() {
   return (
     <div className="panel space-y-5 p-6">
       <CardTitle icon={<UserIcon size={18} />}>Скин и плащ</CardTitle>
-      <div className="grid gap-6 md:grid-cols-[240px_1fr]">
-        <div className="space-y-2">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-[240px_minmax(0,1fr)] lg:grid-cols-1 xl:grid-cols-[240px_minmax(0,1fr)]">
+        <div className="mx-auto w-60 max-w-full space-y-2">
           <Skin3D skinSrc={skinSrc} model={skinModel} capeSrc={capeSrc} width={240} height={330} />
           <p className="text-center text-xs text-mute">Вращайте мышью, колесо — приближение</p>
         </div>

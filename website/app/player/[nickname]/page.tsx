@@ -70,7 +70,7 @@ export default function PlayerPage() {
           <PlayerHead nick={profile.nickname} skinVersion={profile.skinVersion} size={96} online={profile.online}
             title={profile.online ? (mode ? `В игре · ${mode}` : 'В сети') : 'Не в сети'} />
           <div className="min-w-0 flex-1">
-            <h1 className="text-3xl font-black tracking-tight sm:text-4xl"><RankNick nick={profile.nickname} rank={profile.rank} /></h1>
+            <h1 className="text-2xl font-black tracking-tight [overflow-wrap:anywhere] sm:text-4xl"><RankNick nick={profile.nickname} rank={profile.rank} /></h1>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold">
               <RankBadge rank={profile.rank} />
               {profile.guild && <Link href={`/guilds/${encodeURIComponent(profile.guild.name)}`} className="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 transition hover:bg-white/[0.1]"><GuildLabel name={profile.guild.name} tag={profile.guild.tag} color={profile.guild.color} /></Link>}

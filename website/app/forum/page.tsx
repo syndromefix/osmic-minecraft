@@ -22,7 +22,7 @@ export default function ForumPage() {
         chips={<><Chip><ChatIcon size={14} />{data.stats.topics} тем</Chip><Chip><MailIcon size={14} />{data.stats.posts} сообщений</Chip><Chip><FriendsIcon size={14} />{data.stats.members} участников</Chip></>}
         actions={<Link href="/forum/new" className="btn btn-primary"><PencilIcon size={16} />Создать тему</Link>} />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_330px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_330px]">
         <div className="space-y-8">
           {data.categories.map((c) => (
             <section key={c.id} className="space-y-3">
@@ -38,7 +38,7 @@ export default function ForumPage() {
                     </div>
                     <div className="hidden w-24 text-center text-xs sm:block"><p className="text-base font-extrabold tabular-nums">{b.topics}</p><p className="text-mute">тем</p></div>
                     <div className="hidden w-24 text-center text-xs sm:block"><p className="text-base font-extrabold tabular-nums">{b.posts}</p><p className="text-mute">сообщений</p></div>
-                    <div className="hidden w-52 min-w-0 text-xs lg:block">
+                    <div className="hidden w-52 min-w-0 text-xs xl:block">
                       {b.last ? <><p className="truncate font-semibold">{b.last.title}</p><p className="truncate text-mute"><NickName nick={b.last.author} color={b.last.nickColor} /> · {fmtDateTime(b.last.at)}</p></> : <p className="text-mute">Пока нет сообщений</p>}
                     </div>
                   </Link>

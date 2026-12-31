@@ -64,7 +64,7 @@ function NewTopic() {
   return (
     <div className="space-y-5">
       <ForumHero crumbs={[{ label: 'Форум', href: '/forum' }, { label: 'Новая тема' }]} title="Новая тема" subtitle="Опишите вопрос или идею понятно: хорошее оформление помогает быстрее получить ответ." icon={<PencilIcon size={28} />} />
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-4">
           <div className="panel grid gap-4 p-5 sm:grid-cols-[260px_1fr]">
             <Field label="Раздел">
