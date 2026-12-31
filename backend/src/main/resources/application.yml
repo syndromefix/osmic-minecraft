@@ -20,6 +20,10 @@ spring:
     properties:
       mail.smtp.auth: ${MAIL_AUTH:false}
       mail.smtp.starttls.enable: ${MAIL_STARTTLS:false}
+      # Без этих значений JavaMail ждёт зависший SMTP бесконечно (мс).
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
   servlet:
     multipart:
       max-file-size: 3MB          # скины/плащи ограничены в коде (64 КБ); картинки форума до 2 МБ, баннеры гильдий до 1 МБ
