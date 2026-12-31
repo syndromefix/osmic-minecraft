@@ -4,6 +4,7 @@
 |---|---|
 | `nginx.conf` | nginx для production: HTTPS, проксирование на сайт и backend, закрытие внутреннего API снаружи — [PRODUCTION](../docs/PRODUCTION.md) |
 | `backup.sh`, `restore.sh` | Резервная копия базы и восстановление (Linux-сервер, запускать из корня проекта) |
+| `delete-account.sh` | Полное удаление аккаунта одной транзакцией, со сводкой и подтверждением (Linux-сервер; работает с проектом, в папке которого лежит) — [OPERATIONS → Удаление аккаунта](../docs/OPERATIONS.md#удаление-аккаунта) |
 | `publish-launcher.sh` | Публикация релиза лаунчера на сайт: копирует установщики в `downloads/`, пишет `latest.json` и `updater.json` — [LAUNCHER → Релиз](../docs/LAUNCHER.md#релиз-и-публикация-на-сайте) |
 | `dev-seed-shop.sql` | Тестовые товары и пакеты ORBIT, **только для разработки** |
 
