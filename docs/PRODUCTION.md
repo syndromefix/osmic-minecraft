@@ -60,13 +60,18 @@ nano .env
 ```bash
 sed -i 's/YOUR_DOMAIN/osmic.example/g' infra/nginx.conf
 mkdir -p infra/certs infra/certbot-www
-docker run --rm -p 80:80 -v "$PWD/infra/certs:/etc/letsencrypt" certbot/certbot certonly --standalone \
+docker run --rm -p 80:80 -v "$PWD/infra/certs:/etc/letsencrypt:z" certbot/certbot certonly --standalone \
   -d osmic.example --email you@example.com --agree-tos --no-eff-email
 ```
 Продление (сертификаты живут 90 дней). Добавьте в cron (`crontab -e`) раз в неделю:
 ```bash
-0 3 * * 1 cd /opt/osmic && docker run --rm -v "$PWD/infra/certs:/etc/letsencrypt" -v "$PWD/infra/certbot-www:/var/www/certbot" certbot/certbot renew --webroot -w /var/www/certbot --quiet && docker compose -f docker-compose.yml -f docker-compose.prod.yml exec nginx nginx -s reload
+0 3 * * 1 cd /opt/osmic && docker run --rm -v "$PWD/infra/certs:/etc/letsencrypt:z" -v "$PWD/infra/certbot-www:/var/www/certbot:z" certbot/certbot renew --webroot -w /var/www/certbot --quiet && docker compose -f docker-compose.yml -f docker-compose.prod.yml exec nginx nginx -s reload
 ```
+
+> **SELinux (Fedora, RHEL, Rocky, Alma).** Флаг `z` у томов (здесь и в compose-файлах) ставит файлам метку `container_file_t`, иначе контейнеры получают `Permission denied`. Отключать SELinux не нужно; без SELinux флаг ничего не меняет.
+> - Именно `z`, а не `Z`: папку `infra/certs` используют два контейнера — nginx и certbot. Продлённые сертификаты получают метку сами.
+> - Метка остаётся на файлах хоста. Не подставляйте вместо `infra/certs` системные папки вроде `/etc/letsencrypt`: Docker переразметит и их, и службы хоста могут потерять к ним доступ.
+> - Права на ключи (`600`, root) не меняются, том nginx остаётся только для чтения.
 
 > Размер загрузок: nginx пропускает тела запросов до 4 МБ (`client_max_body_size 4m` в `infra/nginx.conf`), backend принимает файлы до 3 МБ. Это нужно для картинок форума и баннеров гильдий.
 
