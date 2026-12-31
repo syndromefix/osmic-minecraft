@@ -1,4 +1,11 @@
 .env
+
+# Копии базы (данные игроков) и сертификаты сайта (приватные ключи)
+/backups/
+*.dump
+/infra/certs/
+/infra/certbot-www/
+
 *.log
 build/
 .gradle/
