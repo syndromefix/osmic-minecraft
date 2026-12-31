@@ -5,6 +5,7 @@ import { GameProvider, useGame } from './lib/game-state';
 import { useSettings } from './lib/settings';
 import { music } from './lib/music';
 import { TitleBar } from './components/TitleBar';
+import { AccountSwitcher } from './components/AccountSwitcher';
 import { Sidebar, type PageId } from './components/Sidebar';
 import { LaunchOverlay } from './components/LaunchOverlay';
 import { UpdateBanner } from './components/UpdateBanner';
@@ -17,7 +18,8 @@ import { Settings } from './pages/Settings';
 import mascot from './assets/mascot.png';
 
 function Shell({ onAddAccount }: { onAddAccount: () => void }) {
-  const { active, refresh } = useAccounts();
+  const { accounts, active, refresh, retry } = useAccounts();
+  const [retrying, setRetrying] = useState(false);
   const [page, setPage] = useState<PageId>('home');
   const [requests, setRequests] = useState(0);
 
@@ -25,12 +27,25 @@ function Shell({ onAddAccount }: { onAddAccount: () => void }) {
   useEffect(() => { const id = setInterval(refresh, 45_000); return () => clearInterval(id); }, [refresh]);
 
   if (!active?.me) {
+    const locked = active?.secretError;
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
         <img src={mascot} alt="" className="float h-28 w-28" draggable={false} />
-        <div className="text-lg font-extrabold">Нет связи с сервером OSMIC</div>
-        <div className="max-w-sm text-sm text-mute">Не удалось получить данные аккаунта {active?.nickname}. Проверьте подключение и адрес API в настройках.</div>
-        <button className="btn btn-primary" onClick={refresh}>Повторить</button>
+        <div className="text-lg font-extrabold">{locked ? 'Хранилище паролей недоступно' : 'Нет связи с сервером OSMIC'}</div>
+        {locked ? (
+          <div role="alert" className="max-w-md text-sm text-mute">
+            Не удалось прочитать сохранённый вход аккаунта {active.nickname}. Аккаунт не удалён: разблокируйте хранилище паролей системы и нажмите «Повторить».
+            <div className="mt-2 text-xs [overflow-wrap:anywhere]">Причина: {locked}</div>
+          </div>
+        ) : (
+          <div className="max-w-sm text-sm text-mute">Не удалось получить данные аккаунта {active?.nickname}. Проверьте подключение и адрес API в настройках.</div>
+        )}
+        <div className="flex gap-2">
+          <button className="btn btn-primary" disabled={retrying} onClick={async () => { setRetrying(true); try { await retry(); } finally { setRetrying(false); } }}>Повторить</button>
+          {locked && <button className="btn btn-ghost" disabled={retrying} onClick={onAddAccount}>Войти заново</button>}
+        </div>
+        {/* Остальные аккаунты могут работать: не запираем игрока на этом экране */}
+        {accounts.length > 1 && <div className="w-72 text-left"><AccountSwitcher onAdd={onAddAccount} /></div>}
       </div>
     );
   }
