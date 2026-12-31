@@ -12,6 +12,7 @@ import net.osmic.backend.common.GlobalExceptionHandler;
 import net.osmic.backend.common.RateLimiter;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
@@ -88,6 +89,23 @@ class NewPasswordHttpTest {
         ArgumentCaptor<Object> args = ArgumentCaptor.forClass(Object.class);
         verify(jdbc).update(contains("SET password_hash"), args.capture(), any());
         assertTrue(new BCryptPasswordEncoder().matches(fresh, (String) args.getValue()));
+    }
+
+    /** Четыре поля с уже существующим паролем: слишком длинное значение — понятная фраза без имени поля. */
+    @ParameterizedTest @CsvSource(delimiter = '|', textBlock = """
+            /api/v1/auth/verify-email   | {"email":"a@example.com","code":"123456","password":"%s"}
+            /api/v1/auth/login          | {"email":"a@example.com","password":"%s"}
+            /api/v1/me/security/password | {"currentPassword":"%s","newPassword":"StrongPass123"}
+            /api/v1/me/security/email   | {"newEmail":"b@example.com","password":"%s"}
+            """)
+    void tooLongExistingPasswordHasRussianMessage(String path, String json) throws Exception {
+        MockHttpServletResponse r = send(path, json.formatted("a".repeat(73)));
+        assertEquals(400, r.getStatus());
+        String body = r.getContentAsString(StandardCharsets.UTF_8);
+        assertTrue(body.contains("\"message\":\"Пароль слишком длинный: не больше 72 символов\""), body);
+        verifyNoInteractions(jdbc, auth);
+        // Правило 72 байт сюда не относится: пароль старого аккаунта (80 байт) проходит проверку длины.
+        assertFalse(send(path, json.formatted(OLD)).getContentAsString(StandardCharsets.UTF_8).contains("\"validation\""));
     }
 
     @Test void standardValidatorMessagesKeepTheFieldName() throws Exception {
