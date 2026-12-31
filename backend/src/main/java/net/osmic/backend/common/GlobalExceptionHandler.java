@@ -1,10 +1,12 @@
 package net.osmic.backend.common;
 
+import jakarta.validation.ConstraintViolation;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -20,9 +22,18 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, String>> validation(MethodArgumentNotValidException e) {
-        String msg = e.getBindingResult().getFieldErrors().stream()
-                .map(f -> f.getField() + ": " + f.getDefaultMessage()).findFirst().orElse("Некорректные данные");
+        // Свои сообщения — готовые фразы для пользователя, показываем их как есть и в первую очередь.
+        // Стандартным («не должно быть пустым») нужно имя поля, иначе непонятно, о чём речь.
+        var errors = e.getBindingResult().getFieldErrors();
+        String msg = errors.stream().filter(f -> !isStandard(f)).map(FieldError::getDefaultMessage).findFirst()
+                .or(() -> errors.stream().map(f -> f.getField() + ": " + f.getDefaultMessage()).findFirst())
+                .orElse("Некорректные данные");
         return ResponseEntity.badRequest().body(Map.of("error", "validation", "message", msg));
+    }
+
+    /** Стандартное сообщение валидатора: в аннотации не задан message, и остался шаблон вида {jakarta.validation…}. */
+    private static boolean isStandard(FieldError f) {
+        return !f.contains(ConstraintViolation.class) || f.unwrap(ConstraintViolation.class).getMessageTemplate().startsWith("{");
     }
 
     @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)

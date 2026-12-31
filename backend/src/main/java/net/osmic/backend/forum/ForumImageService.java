@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 import net.osmic.backend.common.ApiException;
 import net.osmic.backend.common.RateLimiter;
+import net.osmic.backend.media.ImageMetadata;
 import net.osmic.backend.media.ImageSupport;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -23,7 +24,8 @@ public class ForumImageService {
         if (!blocked.isEmpty()) throw new ApiException(HttpStatus.FORBIDDEN, "forum_blocked", "Вы заблокированы на форуме");
         limiter.check("forumimg:" + acc, 20, Duration.ofHours(1));
         ImageSupport.Detected d = ImageSupport.validate(raw, 2 * 1024 * 1024, 4096);
-        return jdbc.queryForObject("INSERT INTO forum_images (account_id, data, type) VALUES (?,?,?) RETURNING id::text", String.class, acc, raw, d.type());
+        byte[] clean = ImageMetadata.strip(raw, d.type());       // картинка публичная: без координат и прочих метаданных
+        return jdbc.queryForObject("INSERT INTO forum_images (account_id, data, type) VALUES (?,?,?) RETURNING id::text", String.class, acc, clean, d.type());
     }
 
     /** {байты, тип} или null. */

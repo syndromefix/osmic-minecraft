@@ -13,8 +13,9 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1")
 public class SecurityController {
     public record ForgotRequest(@NotBlank @Email String email) {}
-    public record ResetRequest(@NotBlank @Email String email, @NotBlank @Size(min = 6, max = 6) String code, @NotBlank @Size(max = 72) String password) {}
-    public record PasswordRequest(@NotBlank @Size(max = 72) String currentPassword, @NotBlank @Size(max = 72) String newPassword) {}
+    // Новый пароль здесь без аннотаций: его целиком проверяет SecurityService.checkPassword (код ошибки bad_password).
+    public record ResetRequest(@NotBlank @Email String email, @NotBlank @Size(min = 6, max = 6) String code, String password) {}
+    public record PasswordRequest(@NotBlank @Size(max = 72) String currentPassword, String newPassword) {}
     public record EmailRequest(@NotBlank @Size(max = 254) String newEmail, @NotBlank @Size(max = 72) String password) {}
     public record CodeRequest(@NotBlank @Size(min = 6, max = 6) String code) {}
 

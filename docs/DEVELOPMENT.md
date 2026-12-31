@@ -16,13 +16,13 @@
 | Часть | Нужно |
 |---|---|
 | Весь проект через Docker | Docker (Desktop или Engine с `compose`) |
-| Backend отдельно | JDK 21, Gradle 8.10 (или `./gradlew`), PostgreSQL 16 и Redis (`docker compose up postgres redis mailhog`) |
+| Backend отдельно | JDK 21, Gradle 8.14 (или `./gradlew`), PostgreSQL 16 и Redis (`docker compose up postgres redis mailhog`) |
 | Сайт отдельно | Node.js 20 |
 | Лаунчер | Node.js 20, Rust, системные пакеты Tauri — [LAUNCHER](LAUNCHER.md#запуск-из-исходников) |
 
 ## Backend
 
-Spring Boot 3.3, Java 21, JDBC (без ORM), Flyway. Переменные берутся из `.env` (`OSMIC_PEPPER` обязателен).
+Spring Boot 4.1, Java 21, JDBC (без ORM), Flyway. Переменные берутся из `.env` (`OSMIC_PEPPER` обязателен).
 ```bash
 cd backend
 ./gradlew bootRun            # Windows: gradlew.bat bootRun
@@ -58,9 +58,9 @@ cd backend && ./gradlew test
 Без установленной Java — через Docker:
 ```bash
 # Linux (:Z нужен на Fedora и других системах с SELinux)
-docker run --rm -v "$PWD/backend":/app:Z -w /app gradle:8.10.2-jdk21 gradle test
+docker run --rm -v "$PWD/backend":/app:Z -w /app gradle:8.14.9-jdk21 gradle test
 # Windows (PowerShell)
-docker run --rm -v "${PWD}\backend:/app" -w /app gradle:8.10.2-jdk21 gradle test
+docker run --rm -v "${PWD}\backend:/app" -w /app gradle:8.14.9-jdk21 gradle test
 ```
 
 ## Соглашения

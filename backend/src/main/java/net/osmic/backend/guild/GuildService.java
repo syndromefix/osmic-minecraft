@@ -10,6 +10,7 @@ import net.osmic.backend.activity.ActivityService;
 import net.osmic.backend.common.ApiException;
 import net.osmic.backend.common.RateLimiter;
 import net.osmic.backend.guild.GuildDtos.*;
+import net.osmic.backend.media.ImageMetadata;
 import net.osmic.backend.media.ImageSupport;
 import net.osmic.backend.notify.NotificationService;
 import net.osmic.backend.profile.Briefs;
@@ -166,7 +167,8 @@ public class GuildService {
         if (!"leader".equals(m[1])) throw err(HttpStatus.FORBIDDEN, "forbidden", "Менять картинки гильдии может только лидер");
         limiter.check("guildimg:" + acc, 10, Duration.ofHours(1));
         ImageSupport.Detected d = "avatar".equals(k) ? ImageSupport.validate(raw, 512 * 1024, 1024) : ImageSupport.validate(raw, 1024 * 1024, 2400);
-        jdbc.update("UPDATE guilds SET " + k + "_data=?, " + k + "_type=?, " + k + "_version=" + k + "_version+1 WHERE id=?", raw, d.type(), m[0]);
+        byte[] clean = ImageMetadata.strip(raw, d.type());       // картинка публичная: без координат и прочих метаданных
+        jdbc.update("UPDATE guilds SET " + k + "_data=?, " + k + "_type=?, " + k + "_version=" + k + "_version+1 WHERE id=?", clean, d.type(), m[0]);
     }
 
     @Transactional

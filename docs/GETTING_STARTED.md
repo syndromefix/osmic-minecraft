@@ -38,12 +38,12 @@ curl -X POST http://localhost:8080/api/v1/auth/register -H "Content-Type: applic
   -d '{"email":"test@example.com","password":"StrongPass123","nickname":"Tester"}'
 # код — в MailHog
 curl -X POST http://localhost:8080/api/v1/auth/verify-email -H "Content-Type: application/json" \
-  -d '{"email":"test@example.com","code":"123456"}'
+  -d '{"email":"test@example.com","code":"123456","password":"StrongPass123"}'
 curl -X POST http://localhost:8080/api/v1/auth/login -H "Content-Type: application/json" \
   -d '{"email":"test@example.com","password":"StrongPass123"}'
 curl http://localhost:8080/api/v1/me -H "Authorization: Bearer ВАШ_ТОКЕН"
 ```
-Правила: ник `[A-Za-z0-9_]{3,16}`, пароль 8–72 символа.
+Правила: ник `[A-Za-z0-9_]{3,16}`, пароль от 8 символов, не больше 72 байт в UTF-8 (72 латинских символа или 36 русских букв).
 
 ## 3. Админ-панель
 
@@ -84,7 +84,7 @@ Get-Content infra\dev-seed-shop.sql | docker compose exec -T postgres psql -U os
 
 ## 6. Запуск без Docker
 
-**Backend:** нужны JDK 21, Gradle 8.10, запущенные PostgreSQL и Redis (`docker compose up postgres redis mailhog`) и переменные из `.env` (`OSMIC_PEPPER` обязателен):
+**Backend:** нужны JDK 21, Gradle 8.14, запущенные PostgreSQL и Redis (`docker compose up postgres redis mailhog`) и переменные из `.env` (`OSMIC_PEPPER` обязателен):
 ```bash
 cd backend && gradle bootRun      # тесты: gradle test
 ```

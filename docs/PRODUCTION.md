@@ -60,13 +60,18 @@ nano .env
 ```bash
 sed -i 's/YOUR_DOMAIN/osmic.example/g' infra/nginx.conf
 mkdir -p infra/certs infra/certbot-www
-docker run --rm -p 80:80 -v "$PWD/infra/certs:/etc/letsencrypt" certbot/certbot certonly --standalone \
+docker run --rm -p 80:80 -v "$PWD/infra/certs:/etc/letsencrypt:z" certbot/certbot certonly --standalone \
   -d osmic.example --email you@example.com --agree-tos --no-eff-email
 ```
 Продление (сертификаты живут 90 дней). Добавьте в cron (`crontab -e`) раз в неделю:
 ```bash
-0 3 * * 1 cd /opt/osmic && docker run --rm -v "$PWD/infra/certs:/etc/letsencrypt" -v "$PWD/infra/certbot-www:/var/www/certbot" certbot/certbot renew --webroot -w /var/www/certbot --quiet && docker compose -f docker-compose.yml -f docker-compose.prod.yml exec nginx nginx -s reload
+0 3 * * 1 cd /opt/osmic && docker run --rm -v "$PWD/infra/certs:/etc/letsencrypt:z" -v "$PWD/infra/certbot-www:/var/www/certbot:z" certbot/certbot renew --webroot -w /var/www/certbot --quiet && docker compose -f docker-compose.yml -f docker-compose.prod.yml exec nginx nginx -s reload
 ```
+
+> **SELinux (Fedora, RHEL, Rocky, Alma).** Флаг `z` у томов (здесь и в compose-файлах) ставит файлам метку `container_file_t`, иначе контейнеры получают `Permission denied`. Отключать SELinux не нужно; без SELinux флаг ничего не меняет.
+> - Именно `z`, а не `Z`: папку `infra/certs` используют два контейнера — nginx и certbot. Продлённые сертификаты получают метку сами.
+> - Метка остаётся на файлах хоста. Не подставляйте вместо `infra/certs` системные папки вроде `/etc/letsencrypt`: Docker переразметит и их, и службы хоста могут потерять к ним доступ.
+> - Права на ключи (`600`, root) не меняются, том nginx остаётся только для чтения.
 
 > Размер загрузок: nginx пропускает тела запросов до 4 МБ (`client_max_body_size 4m` в `infra/nginx.conf`), backend принимает файлы до 3 МБ. Это нужно для картинок форума и баннеров гильдий.
 
@@ -104,9 +109,21 @@ crontab -e                           # раз в сутки в 04:00:
 cd /opt/osmic
 ./infra/backup.sh                                                       # всегда сначала копия!
 # загрузите новые файлы проекта (не затирая .env, infra/certs и backups)
+sed -i 's/YOUR_DOMAIN/osmic.example/g' infra/nginx.conf                  # новый шаблон снова без домена: подставьте свой, как в разделе 5
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# первое обновление с исправлением сброса пароля: здесь выполните разовую команду, см. ниже
+docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm --no-deps nginx nginx -t \
+  && docker compose -f docker-compose.yml -f docker-compose.prod.yml restart nginx
 docker compose logs backend --tail 50
 ```
+Перезапуск nginx обязателен, если изменился `infra/nginx.conf`: ни `up -d --build`, ни `nginx -s reload` не подхватывают заменённый файл, и сервер продолжает работать по старым правилам. Если `nginx -t` сообщает об ошибке, перезапуска не будет: исправьте файл и повторите команду.
+
+> **Один раз: при первом обновлении на версию с исправлением сброса пароля (#18).** Сразу после `up -d --build`, когда старый backend уже заменён, отмените все выданные коды:
+> ```bash
+> docker compose exec postgres psql -U osmic -d osmic -c "UPDATE security_codes SET consumed_at=now() WHERE consumed_at IS NULL;"
+> ```
+> Коды, выданные старой версией, действуют ещё до 15 минут, и ими можно злоупотребить. Игроки, которые ждали код для сброса пароля или смены почты, просто запрашивают новый. При следующих обновлениях этот шаг не нужен.
+
 Миграции применяются сами. Откат: `./infra/restore.sh` последней копии и возврат прежних файлов проекта. Не редактируйте уже применённые файлы `V*.sql`, только добавляйте новые.
 
 ## 11. Мониторинг и обслуживание
@@ -123,7 +140,8 @@ df -h                                     # место на диске
 - [ ] Все секреты в `.env` случайные и уникальные; `OSMIC_REACTION_MIN_AGE_HOURS=24`.
 - [ ] Реальная почта отправляет коды (зарегистрируйте тестовый аккаунт с внешней почтой).
 - [ ] HTTPS работает, HTTP перенаправляется на HTTPS.
-- [ ] `https://ваш-домен/api/v1/internal/matches` и `/api/v1/internal/launcher/verify` отвечают 404 (внутренний API закрыт nginx).
+- [ ] `https://ваш-домен/api/v1/internal/matches` и `/api/v1/internal/launcher/verify` отвечают 404 (внутренний API закрыт nginx). Так же отвечают обходные формы: `/api/v1/internal;x/matches`, `/api/v1;x/internal/matches`, `/API/v1/internal/matches`, `/_next/image?w=640&q=75&url=%2Fapi%2Fv1%2Finternal%2Fmatches`.
+  Проверяйте `curl -i --path-as-is` с путём в кавычках: 404 должна быть страницей nginx, а не JSON от backend.
 - [ ] Порты 5432, 6379, 8080, 3000 недоступны снаружи (проверка: `nmap` с другого компьютера или онлайн-сканер).
 - [ ] Восстановление из резервной копии проверено.
 - [ ] Включена защита от DDoS (CDN/провайдер).
