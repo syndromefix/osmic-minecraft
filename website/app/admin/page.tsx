@@ -56,7 +56,7 @@ export default function AdminPage() {
     <div className="space-y-5">
       <PageHeader title="Админ-панель" actions={<span className="chip">{info.chief ? 'Главный Админ: все права' : `Прав: ${p.length}`} · {active.me.nickname}</span>} />
       {TABS.length === 0 ? <div className="panel p-6 text-sm text-mute">У вас есть доступ в панель, но нет ни одного рабочего права.</div> : (
-        <div className="grid items-start gap-5 lg:grid-cols-[220px_1fr]">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
           <nav className="panel flex gap-1 overflow-x-auto p-2 lg:flex-col" aria-label="Разделы админ-панели">{TABS.map((x) => (
             <button key={x.id} onClick={() => setTab(x.id)} className={`whitespace-nowrap rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition ${current.id === x.id ? 'bg-accent/20 text-ink shadow-[inset_0_0_0_1px_rgba(139,92,246,.45)]' : 'text-mute hover:bg-white/[0.05] hover:text-ink'}`}>{x.label}</button>))}</nav>
           <div key={current.id + t}>{current.view}</div>
