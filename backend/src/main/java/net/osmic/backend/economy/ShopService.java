@@ -50,7 +50,11 @@ public class ShopService {
                 v, v, t, t);
     }
 
-    /** Цена берётся из БД. Повторная покупка и двойной клик невозможны: аккаунт заблокирован + PK на владение. */
+    /**
+     * Цена берётся из БД. Двойной клик и параллельные запросы списывают один раз: аккаунт заблокирован,
+     * владение проверяется после блокировки + PK на владение. Ключ журнала уникален для каждой покупки:
+     * после отзыва предмета администратором его можно купить снова, старые записи журнала остаются.
+     */
     @Transactional
     public void purchase(UUID account, String code) {
         List<Object[]> item = jdbc.query("SELECT id, price_orbit, name FROM cosmetic_items WHERE code=? AND active",
@@ -63,7 +67,7 @@ public class ShopService {
                 Integer.class, account, itemId);
         if (owned != null && owned > 0) throw new ApiException(HttpStatus.CONFLICT, "already_owned", "Товар уже куплен");
 
-        economy.debit(account, price, "purchase", "purchase:" + account + ":" + itemId);
+        economy.debit(account, price, "purchase", "purchase:" + account + ":" + itemId + ":" + UUID.randomUUID());
         jdbc.update("INSERT INTO account_items (account_id, item_id, price_paid) VALUES (?,?,?)", account, itemId, price);
         activity.log(account, "purchase", "Покупка: " + item.get(0)[2]);
     }
