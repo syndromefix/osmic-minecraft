@@ -6,7 +6,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
-import java.util.regex.Pattern;
 import net.osmic.backend.common.ApiException;
 import net.osmic.backend.common.AuditService;
 import net.osmic.backend.common.RateLimiter;
@@ -21,7 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SecurityService {
     private static final SecureRandom RNG = new SecureRandom();
-    private static final Pattern EMAIL = Pattern.compile(Dtos.EMAIL_REGEX);
     private static final int MAX_ATTEMPTS = 5, CODE_MINUTES = 15;
 
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(12);
@@ -73,24 +71,42 @@ public class SecurityService {
     }
 
     // ---------- забыли пароль ----------
+    private record Resettable(UUID id, String email, String nickname) {}
+
+    /** Аккаунт с этим нормализованным адресом или null. lower() в PostgreSQL находит и двойников, их отсекает точное сравнение. */
+    private Resettable findForReset(String normalized) {
+        if (normalized == null) return null;
+        return jdbc.query("""
+                SELECT id, email, nickname FROM accounts
+                WHERE lower(email) IN (?, lower(?)) AND email_verified_at IS NOT NULL AND status='active' ORDER BY id""",
+                (rs, i) -> new Resettable(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3)),
+                normalized, Emails.display(normalized))
+                .stream().filter(a -> normalized.equals(Emails.normalize(a.email()))).findFirst().orElse(null);
+    }
+
+    /** Сохранённый адрес как есть. Только домен кириллицей из старых записей — в punycode: JavaMail его исказил бы. */
+    private static String deliverable(String stored) {
+        return stored.chars().allMatch(c -> c < 0x80) ? stored : Emails.normalize(stored);
+    }
+
     @Transactional
     public void requestReset(String email, String ip) {
         limiter.check("reset:ip:" + ip, 10, Duration.ofHours(1));
-        limiter.check("reset:email:" + email.toLowerCase(), 3, Duration.ofMinutes(15));
-        List<Object[]> a = jdbc.query("SELECT id, nickname FROM accounts WHERE lower(email)=lower(?) AND email_verified_at IS NOT NULL AND status='active'",
-                (rs, i) -> new Object[]{rs.getObject(1, UUID.class), rs.getString(2)}, email.trim());
-        // Ответ одинаков независимо от того, есть ли такой аккаунт.
-        if (!a.isEmpty()) issue((UUID) a.get(0)[0], "reset", null, email.trim(), (String) a.get(0)[1], "OSMIC: сброс пароля");
+        String normalized = Emails.normalize(email);
+        // Непринимаемый адрес тоже считается, чтобы ответы не отличались; с нормализованным такой ключ не совпадёт.
+        limiter.check("reset:email:" + (normalized == null ? email.strip() : normalized), 3, Duration.ofMinutes(15));
+        Resettable a = findForReset(normalized);
+        // Ответ одинаков независимо от того, есть ли такой аккаунт. Код — только на адрес из базы, не из запроса.
+        if (a != null) issue(a.id(), "reset", null, deliverable(a.email()), a.nickname(), "OSMIC: сброс пароля");
     }
 
     @Transactional(noRollbackFor = ApiException.class)
     public void reset(String email, String code, String newPassword, String ip) {
         limiter.check("resetconfirm:ip:" + ip, 20, Duration.ofMinutes(15));
         checkPassword(newPassword);
-        List<UUID> a = jdbc.query("SELECT id FROM accounts WHERE lower(email)=lower(?) AND email_verified_at IS NOT NULL AND status='active'",
-                (rs, i) -> rs.getObject(1, UUID.class), email.trim());
-        if (a.isEmpty()) throw BAD_CODE;
-        UUID acc = a.get(0);
+        Resettable a = findForReset(Emails.normalize(email));
+        if (a == null) throw BAD_CODE;
+        UUID acc = a.id();
         if (!checkCode(acc, "reset", code, activeCode(acc, "reset"))) throw BAD_CODE;
         jdbc.update("UPDATE accounts SET password_hash=? WHERE id=?", encoder.encode(newPassword), acc);
         jdbc.update("UPDATE sessions SET revoked_at=now() WHERE account_id=? AND revoked_at IS NULL", acc);   // везде нужно войти заново
@@ -110,15 +126,22 @@ public class SecurityService {
     }
 
     // ---------- смена почты ----------
+    /** Здесь двойник считается занятым адресом намеренно: сохранить оба не даст уникальный индекс по lower(email). */
+    private boolean taken(String normalized, UUID except) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM accounts WHERE lower(email) IN (?, lower(?)) AND id IS DISTINCT FROM ?::uuid)",
+                Boolean.class, normalized, Emails.display(normalized), except));
+    }
+
     @Transactional
     public void requestEmailChange(UUID acc, String newEmail, String password) {
         limiter.check("emailchange:" + acc, 5, Duration.ofHours(1));
-        String email = newEmail == null ? "" : newEmail.trim();
-        if (email.length() > 254 || !EMAIL.matcher(email).matches()) throw err(HttpStatus.BAD_REQUEST, "bad_email", "Некорректный адрес почты");
+        String email = Emails.normalize(newEmail);   // этот же адрес получит код и будет сохранён
+        if (email == null) throw err(HttpStatus.BAD_REQUEST, "bad_email",
+                "Некорректный адрес почты: до @ допустимы только латинские буквы, цифры и знаки");
         List<Object[]> a = jdbc.query("SELECT password_hash, nickname FROM accounts WHERE id=?", (rs, i) -> new Object[]{rs.getString(1), rs.getString(2)}, acc);
         if (password == null || !encoder.matches(password, (String) a.get(0)[0])) throw err(HttpStatus.FORBIDDEN, "bad_credentials", "Пароль неверный");
-        Integer taken = jdbc.queryForObject("SELECT count(*) FROM accounts WHERE lower(email)=lower(?)", Integer.class, email);
-        if (taken != null && taken > 0) throw err(HttpStatus.CONFLICT, "already_exists", "Эта почта уже используется");
+        if (taken(email, null)) throw err(HttpStatus.CONFLICT, "already_exists", "Эта почта уже используется");
         issue(acc, "email", email, email, (String) a.get(0)[1], "OSMIC: подтверждение новой почты");   // код уходит на НОВУЮ почту
     }
 
@@ -127,9 +150,9 @@ public class SecurityService {
         limiter.check("emailconfirm:" + acc, 20, Duration.ofMinutes(15));
         Object[] row = activeCode(acc, "email");
         if (!checkCode(acc, "email", code, row)) throw BAD_CODE;
-        String email = (String) row[2];
-        Integer taken = jdbc.queryForObject("SELECT count(*) FROM accounts WHERE lower(email)=lower(?) AND id<>?", Integer.class, email, acc);
-        if (taken != null && taken > 0) throw err(HttpStatus.CONFLICT, "already_exists", "Эта почта уже используется");
+        String email = Emails.normalize((String) row[2]);   // код мог быть выдан до обновления сервера
+        if (email == null) throw BAD_CODE;
+        if (taken(email, acc)) throw err(HttpStatus.CONFLICT, "already_exists", "Эта почта уже используется");
         jdbc.update("UPDATE accounts SET email=? WHERE id=?", email, acc);
         audit.log(acc, "auth.email_change", null);
     }
