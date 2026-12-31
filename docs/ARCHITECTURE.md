@@ -15,31 +15,34 @@ OSMIC — монорепозиторий. Один **backend** (модульны
 ```mermaid
 flowchart TB
     subgraph Clients["Клиенты"]
-        W["Сайт · Next.js 15"]
+        U["Браузер"]
         L["Лаунчер · Tauri 2"]
-        M["Клиентский мод · Fabric (план)"]
+        M["Minecraft 1.21.1<br/>+ мод Fabric (план)"]
     end
     subgraph Edge["Периметр (production)"]
         N["nginx · HTTPS"]
     end
-    subgraph Platform["Платформа"]
-        B["Backend · Spring Boot 4.1 · Java 21"]
-        PG[("PostgreSQL 16<br/>данные + Flyway")]
-        R[("Redis 7<br/>лимиты, онлайн, токены входа")]
-    end
-    subgraph Game["Игровая сеть (Фаза B)"]
+    subgraph Game["Игровая сеть (Фаза B, план)"]
         V["Velocity"]
-        C["OSMIC Core · Paper 1.21.1"]
+        C["OSMIC Core<br/>Paper 1.21.1"]
     end
-    W --> N --> B
-    L -- "HTTPS /api/v1" --> B
+    subgraph Platform["Платформа"]
+        W["Сайт · Next.js 15"]
+        B["Backend<br/>Spring Boot 4.1 · Java 21"]
+        PG[("PostgreSQL 16<br/>данные + Flyway")]
+        R[("Redis 7<br/>лимиты, онлайн,<br/>токены входа")]
+    end
+    U --> N
+    L -- "HTTPS /api/v1" --> N
+    N --> W
+    W -- "/api (rewrites)" --> B
     B --- PG
     B --- R
-    L -- "Minecraft + токен" --> V
-    V -- "internal/launcher/verify" --> B
-    C -- "internal/*" --> B
-    V --> C
-    M -. "рендер косметики" .-> C
+    L -- "запуск + токен" --> M
+    M -. "вход с токеном" .-> V
+    V -. "internal/launcher/verify" .-> B
+    C -. "internal/*" .-> B
+    V -.-> C
 ```
 
 ## Компоненты
@@ -80,14 +83,17 @@ sequenceDiagram
     participant P as Игрок
     participant L as Лаунчер
     participant B as Backend
-    participant V as Velocity (Фаза B)
+    participant M as Minecraft 1.21.1
+    participant V as Velocity (план, Фаза B)
     P->>L: «Играть»
     L->>B: POST /me/launcher-session (Bearer)
     B-->>L: одноразовый токен (120 с)
     L->>L: проверка и установка файлов игры
-    L->>V: запуск Minecraft, токен в окружении игры
+    L->>M: запуск игры, токен в OSMIC_LAUNCH_TOKEN
+    Note over M,V: Дальше — план: токен передаёт<br/>клиентский мод (Фаза C2)
+    M->>V: вход на сервер с токеном
     V->>B: POST /internal/launcher/verify (ключ сервера)
-    B-->>V: ник аккаунта OSMIC (токен погашен)
+    B-->>V: ник аккаунта OSMIC и режим (токен погашен)
 ```
 Токен не хранится в открытом виде (в Redis лежит SHA-256), живёт 120 секунд и работает один раз.
 
