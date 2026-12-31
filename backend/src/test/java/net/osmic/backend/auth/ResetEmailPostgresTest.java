@@ -246,4 +246,28 @@ class ResetEmailPostgresTest {
         fails("invalid_code", () -> security.confirmEmailChange(id, lastCode()));
         assertEquals("owner@mail.test", emailOf(id));
     }
+
+    /** Два аккаунта подтверждают один адрес одновременно: второй ждёт первого на уникальном индексе и получает отказ. */
+    @Test void sameAddressConfirmedByTwoAccountsAtOnce() throws Exception {
+        UUID first = account("first@mail.test", "First"), second = account("second@mail.test", "Second");
+        security.requestEmailChange(first, "shared@mail.test", OLD);
+        String firstCode = lastCode();
+        security.requestEmailChange(second, "shared@mail.test", OLD);
+        String secondCode = lastCode();
+        var tx = new org.springframework.transaction.support.TransactionTemplate(ctx.getBean(DataSourceTransactionManager.class));
+        try (var pool = java.util.concurrent.Executors.newSingleThreadExecutor()) {
+            var late = tx.execute(s -> {
+                security.confirmEmailChange(first, firstCode);
+                var f = pool.submit(() -> security.confirmEmailChange(second, secondCode));
+                try { Thread.sleep(700); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+                assertFalse(f.isDone(), "второй запрос должен ждать первого");
+                return f;
+            });
+            var e = assertThrows(java.util.concurrent.ExecutionException.class, late::get);
+            assertEquals("already_exists", assertInstanceOf(ApiException.class, e.getCause()).code());
+        }
+        assertEquals("shared@mail.test", emailOf(first));
+        assertEquals("second@mail.test", emailOf(second));
+        fails("already_exists", () -> security.confirmEmailChange(second, secondCode));
+    }
 }

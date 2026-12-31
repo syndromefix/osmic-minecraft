@@ -9,8 +9,9 @@ import java.time.Instant;
 public final class Dtos {
     private Dtos() {}
 
-    /** Почта с доменом и зоной (test@gmail.com, но не test@gmail). Зона: буквы (в т. ч. кириллица) или punycode xn--. */
-    public static final String EMAIL_REGEX = "^[^@\\s]{1,64}@(?:[\\p{L}\\p{N}-]+\\.)+(?:\\p{L}{2,}|xn--[\\p{L}\\p{N}-]+)$";
+    /** Почта с доменом и зоной (test@gmail.com, но не test@gmail). Зона: буквы (в т. ч. кириллица) или punycode xn--.
+     *  «++» обязателен: с обычным «+» огромный адрес переполняет стек (проверка длины шаблон не останавливает). */
+    public static final String EMAIL_REGEX = "^[^@\\s]{1,64}@(?:[\\p{L}\\p{N}-]+\\.)++(?:\\p{L}{2,}|xn--[\\p{L}\\p{N}-]+)$";
 
     public record RegisterRequest(
             @NotBlank @Email @Pattern(regexp = EMAIL_REGEX, message = "Некорректный адрес почты") @Size(max = 254) String email,

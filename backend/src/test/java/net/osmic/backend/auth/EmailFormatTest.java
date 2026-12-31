@@ -18,4 +18,9 @@ class EmailFormatTest {
     @Test void emptyLabelIsRejected() { assertFalse(EMAIL.matcher("test@gmail..com").matches()); }
     @Test void digitZoneIsRejected() { assertFalse(EMAIL.matcher("test@127.0.0.1").matches()); }
     @Test void spacesAreRejected() { assertFalse(EMAIL.matcher("te st@gmail.com").matches()); }
+    /** Проверка длины не останавливает проверку формата: шаблон не должен переполнять стек на огромном адресе. */
+    @Test void hugeAddressDoesNotOverflowTheStack() {
+        assertTrue(EMAIL.matcher("a@" + "a.".repeat(200_000) + "com").matches());
+        assertFalse(EMAIL.matcher("a@" + "a.".repeat(200_000)).matches());
+    }
 }

@@ -169,4 +169,27 @@ class ShopPurchasePostgresTest {
         assertEquals(before, jdbc.queryForMap("SELECT * FROM orbit_transactions WHERE idempotency_key=?", oldKey));
         assertState(800, 2, 1);
     }
+
+    /**
+     * Администратор выдаёт предмет, пока игрок его покупает. Пауза в триггере держит покупку между блокировкой аккаунта
+     * и вставкой предмета: раньше выдача успевала вставить строку первой и обе транзакции ждали друг друга.
+     */
+    @Test void grantDuringPurchaseDoesNotDeadlock() throws Exception {
+        fund(1000);
+        jdbc.execute("""
+                CREATE FUNCTION slow_purchase() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN IF NEW.price_paid > 0 THEN PERFORM pg_sleep(1); END IF; RETURN NEW; END $$""");
+        jdbc.execute("CREATE TRIGGER slow_purchase BEFORE INSERT ON account_items FOR EACH ROW EXECUTE FUNCTION slow_purchase()");
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            Future<?> purchase = pool.submit(this::buy);
+            Thread.sleep(300);
+            Future<?> grant = pool.submit(() -> admin.grantItem(null, nick, code));
+            purchase.get();
+            grant.get();
+        } finally {
+            jdbc.execute("DROP TRIGGER slow_purchase ON account_items");
+            jdbc.execute("DROP FUNCTION slow_purchase()");
+        }
+        assertState(900, 1, 1);
+    }
 }
