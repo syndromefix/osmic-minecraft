@@ -5,11 +5,11 @@
 **Стек:** Java 21 · Spring Boot 4.1 · JDBC · Flyway · PostgreSQL 16 · Redis 7 · Gradle.
 
 ```bash
-./gradlew bootRun      # Windows: gradlew.bat bootRun (нужны PostgreSQL и Redis: docker compose up postgres redis mailhog)
-./gradlew test         # юнит-тесты
+./gradlew bootRun      # Windows: gradlew.bat bootRun; сначала базы и переменные окружения, см. ниже
+./gradlew test         # тесты; тестам с PostgreSQL нужна отдельная база, иначе они пропускаются
 ```
 
-Health-check: `GET /actuator/health`.
+Как подготовить базы, почту и переменные для `bootRun` и тестов — [docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md#backend). Health-check: `GET /actuator/health`.
 
 | Что | Где |
 |---|---|
@@ -19,4 +19,4 @@ Health-check: `GET /actuator/health`.
 | Схема БД и миграции (`src/main/resources/db/migration`) | [docs/DATABASE.md](../docs/DATABASE.md) |
 | Разработка | [docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md) |
 
-Переменные окружения — в корневом [`.env.example`](../.env.example). `OSMIC_PEPPER` обязателен (32+ символа) и не меняется после запуска.
+Переменные для Docker — в корневом [`.env.example`](../.env.example); при запуске без Docker backend этот файл не читает. `OSMIC_PEPPER` обязателен (32+ символа) и не меняется после запуска.

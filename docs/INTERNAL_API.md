@@ -105,7 +105,7 @@
 | DELETE | `/internal/guilds/{название}/members/{ник}` | убрать участника (лидера удалить нельзя) |
 | DELETE | `/internal/guilds/{название}` | распустить гильдию |
 
-Ошибки: 409 `already_in_guild`, 409 `already_exists` (название или тег заняты), 400 `bad_color`. Название в адресе кодируйте (пробелы и кириллица — URL-кодирование).
+Ошибки: 409 `already_in_guild`, 409 `already_exists` (название или тег заняты), 409 `guild_full` (уже 50 участников), 409 `leader_cannot_leave` (лидера нельзя удалить), 400 `bad_color`. Название в адресе кодируйте (пробелы и кириллица — URL-кодирование).
 
 **Цвет** (`color`) — тот, что игрок выбрал в игре; сайт красит им название и тег. Допустимо: `#RRGGBB` / `RRGGBB`; название цвета Minecraft (`black`, `dark_blue`, `dark_green`, `dark_aqua`, `dark_red`, `dark_purple`, `gold`, `gray`, `dark_gray`, `blue`, `green`, `aqua`, `red`, `light_purple`, `yellow`, `white`); код `&c` (`&0`…`&f`). Без `color` — `#A78BFA`.
 

@@ -5,7 +5,7 @@ import bedwars from '../assets/modes/bedwars.png';
 import skywars from '../assets/modes/skywars.png';
 import murdermystery from '../assets/modes/murdermystery.png';
 
-/** Эмблемы режимов (кнопки/карточки). Заменить картинку — см. docs/LAUNCHER.md, «Как сменить картинку режима». */
+/** Эмблемы режимов (кнопки/карточки). Заменить картинку — см. docs/LAUNCHER.md, «Картинки режимов». */
 export const modeImages: Record<string, string> = { minigames, anarchy, vanilla, bedwars, skywars, murdermystery };
 
 /** Необязательные широкие баннеры: src/assets/banners/{код режима}.(jpg|png|webp). Если файла нет — баннер рисуется автоматически. */
