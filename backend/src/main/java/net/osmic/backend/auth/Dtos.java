@@ -13,6 +13,10 @@ public final class Dtos {
      *  «++» обязателен: с обычным «+» огромный адрес переполняет стек (проверка длины шаблон не останавливает). */
     public static final String EMAIL_REGEX = "^[^@\\s]{1,64}@(?:[\\p{L}\\p{N}-]+\\.)++(?:\\p{L}{2,}|xn--[\\p{L}\\p{N}-]+)$";
 
+    /** Для уже существующего пароля (вход, подтверждение): ограничена только длина строки. Правило новых паролей — {@link NewPassword}. */
+    static final int PASSWORD_MAX = 72;
+    static final String PASSWORD_TOO_LONG = "Пароль слишком длинный: не больше " + PASSWORD_MAX + " символов";
+
     public record RegisterRequest(
             @NotBlank @Email @Pattern(regexp = EMAIL_REGEX, message = "Некорректный адрес почты") @Size(max = 254) String email,
             @NewPassword String password,
@@ -22,11 +26,11 @@ public final class Dtos {
     public record VerifyRequest(
             @NotBlank @Email String email,
             @NotBlank @Pattern(regexp = "^\\d{6}$", message = "Код состоит из 6 цифр") String code,
-            @NotBlank @Size(max = 72) String password) {}
+            @NotBlank @Size(max = PASSWORD_MAX, message = PASSWORD_TOO_LONG) String password) {}
 
     public record ResendRequest(@NotBlank @Email String email) {}
 
-    public record LoginRequest(@NotBlank @Email String email, @NotBlank @Size(max = 72) String password) {}
+    public record LoginRequest(@NotBlank @Email String email, @NotBlank @Size(max = PASSWORD_MAX, message = PASSWORD_TOO_LONG) String password) {}
 
     public record LoginResponse(String token, Instant expiresAt, MeResponse account) {}
 
