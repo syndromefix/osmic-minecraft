@@ -3,6 +3,7 @@ import { Suspense, useEffect, useState, FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
+import { newPasswordError } from '@/lib/password';
 import { Field } from '@/components/Field';
 import { BrandImage } from '@/components/BrandImage';
 import { BRAND } from '@/lib/brand';
@@ -34,8 +35,8 @@ function RegisterForm() {
   }, [cooldown]);
 
   const nickErr = nickname && !NICK.test(nickname) ? '3–16 символов: латиница, цифры, _' : '';
-  const passErr = password && (password.length < 8 || password.length > 72) ? 'От 8 до 72 символов' : '';
-  const formOk = email.includes('@') && NICK.test(nickname) && password.length >= 8 && password.length <= 72;
+  const passErr = newPasswordError(password);
+  const formOk = email.includes('@') && NICK.test(nickname) && !!password && !passErr;
 
   const codeOk = code.length === 6 && password.length > 0 && password.length <= 72;
 
