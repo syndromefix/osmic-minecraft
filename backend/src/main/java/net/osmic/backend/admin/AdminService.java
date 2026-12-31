@@ -121,6 +121,7 @@ public class AdminService {
         UUID t = byNick(nick);
         List<Object[]> it = jdbc.query("SELECT id, name FROM cosmetic_items WHERE code=?", (rs, i) -> new Object[]{rs.getLong(1), rs.getString(2)}, itemCode);
         if (it.isEmpty()) throw err(HttpStatus.NOT_FOUND, "not_found", "Предмет не найден");
+        economy.lockBalance(t);   // тот же порядок блокировок, что при покупке: иначе одновременные выдача и покупка ждут друг друга
         jdbc.update("INSERT INTO account_items (account_id, item_id, price_paid) VALUES (?,?,0) ON CONFLICT DO NOTHING", t, it.get(0)[0]);
         activity.log(t, "purchase", "Получен предмет: " + it.get(0)[1]);
         audit.log(actor, "admin.grant_item", nick, "{\"item\":\"" + itemCode + "\"}");

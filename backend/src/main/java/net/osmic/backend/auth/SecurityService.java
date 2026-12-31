@@ -10,11 +10,13 @@ import net.osmic.backend.common.ApiException;
 import net.osmic.backend.common.AuditService;
 import net.osmic.backend.common.RateLimiter;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
 /** Сброс пароля по почте, смена пароля и смена почты (с подтверждением кодом на НОВУЮ почту). */
 @Service
@@ -154,7 +156,13 @@ public class SecurityService {
         String email = Emails.normalize((String) row[2]);   // код мог быть выдан до обновления сервера
         if (email == null) throw BAD_CODE;
         if (taken(email, acc)) throw err(HttpStatus.CONFLICT, "already_exists", "Эта почта уже используется");
-        jdbc.update("UPDATE accounts SET email=? WHERE id=?", email, acc);
+        try {
+            jdbc.update("UPDATE accounts SET email=? WHERE id=?", email, acc);
+        } catch (DuplicateKeyException e) {   // этот же адрес одновременно занял другой аккаунт
+            // После ошибки PostgreSQL не даст зафиксировать транзакцию, а ApiException сама её не откатывает (noRollbackFor).
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            throw err(HttpStatus.CONFLICT, "already_exists", "Эта почта уже используется");
+        }
         audit.log(acc, "auth.email_change", null);
     }
 }
