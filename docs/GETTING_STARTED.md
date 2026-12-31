@@ -18,7 +18,7 @@
 2. Скопируйте настройки: Linux `cp .env.example .env`, Windows `copy .env.example .env`.
 3. Откройте `.env` и замените `OSMIC_PEPPER` на длинную случайную строку (32+ символа) и `POSTGRES_PASSWORD` на свой пароль.
 4. Запустите: `docker compose up --build`.
-5. Проверка: http://localhost:8080/actuator/health → `{"status":"UP"}`.
+5. Проверка: http://localhost:8080/actuator/health — в ответе есть `"status":"UP"`.
 
 | Адрес | Сервис |
 |---|---|
@@ -32,7 +32,7 @@
 
 **На сайте:** http://localhost:3000 → «Зарегистрироваться» → код придёт в MailHog (http://localhost:8025) → введите 6 цифр → вход. Второй аккаунт: меню аккаунта в шапке → «Добавить аккаунт» (у каждого своя почта, баланс и привилегия).
 
-**Через API** (в bash вместо `curl.exe` пишите `curl`, а тело — в одинарных кавычках без обратных слешей):
+**Через API** (команды для bash; в Windows выполняйте их в Git Bash или WSL):
 ```bash
 curl -X POST http://localhost:8080/api/v1/auth/register -H "Content-Type: application/json" \
   -d '{"email":"test@example.com","password":"StrongPass123","nickname":"Tester"}'
@@ -56,7 +56,7 @@ curl http://localhost:8080/api/v1/me -H "Authorization: Bearer ВАШ_ТОКЕН
 1. `docker compose up --build`, откройте http://localhost:3000.
 2. Зарегистрируйтесь, подтвердите почту (MailHog).
 3. Станьте Главным Админом (раздел 3) и откройте `/admin`.
-4. Заполните магазин (Админ-панель → Магазин) или загрузите [тестовые данные](#5-тестовые-данные-для-разработки).
+4. Заполните магазин (Админ-панель → Магазин): цены привилегий, пакеты ORBIT. Готовые тестовые пакеты — в [разделе 5](#5-тестовые-данные-для-разработки).
 5. Отправьте тестовый матч командами из [INTERNAL_API](INTERNAL_API.md#проверка-вручную): появятся статистика, лидерборды, онлайн и активность.
 6. Создайте тестовую гильдию красного цвета (внутренний API): на сайте гильдии не создаются.
 7. Кабинет → «Плащ»: купите плащ (нужен ORBIT — [OPERATIONS](OPERATIONS.md#orbit)), загрузите PNG 64×32 и посмотрите на 3D-модели.
@@ -73,7 +73,7 @@ docker compose exec redis redis-cli SET osmic:player:online:tester 1 EX 600   # 
 
 ## 5. Тестовые данные для разработки
 
-Товары и пакеты ORBIT — **только для dev**, на production не запускать:
+Два пакета ORBIT для страницы «Пополнение» — **только для dev**, на production не запускать. Скрипт добавляет и четыре косметических предмета, но на сайте их не видно: косметика скрыта до Фазы C3. Цены привилегий он не задаёт — укажите их в админ-панели.
 ```bash
 # Linux
 docker compose exec -T postgres psql -U osmic -d osmic < infra/dev-seed-shop.sql
@@ -84,17 +84,15 @@ Get-Content infra\dev-seed-shop.sql | docker compose exec -T postgres psql -U os
 
 ## 6. Запуск без Docker
 
-**Backend:** нужны JDK 21, Gradle 8.14, запущенные PostgreSQL и Redis (`docker compose up postgres redis mailhog`) и переменные из `.env` (`OSMIC_PEPPER` обязателен):
-```bash
-cd backend && gradle bootRun      # тесты: gradle test
-```
+**Backend:** нужен JDK 21 (Gradle скачается сам) и запущенные PostgreSQL, Redis и MailHog. Файл `.env` backend не читает, поэтому переменные задаются в терминале — команды для Linux и Windows в [DEVELOPMENT](DEVELOPMENT.md#backend).
+
 **Сайт:** Node.js 20:
 ```bash
 cd website && npm install
 BACKEND_URL=http://localhost:8080 npm run dev                    # Linux
 $env:BACKEND_URL="http://localhost:8080"; npm run dev            # Windows (PowerShell)
 ```
-Подробнее — [DEVELOPMENT](DEVELOPMENT.md).
+Подробнее — [DEVELOPMENT](DEVELOPMENT.md#сайт).
 
 ## 7. Лаунчер
 

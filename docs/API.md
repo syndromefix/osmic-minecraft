@@ -41,7 +41,7 @@ API для игровых серверов вынесен отдельно: [INT
 | POST | `/auth/forgot-password` | `{email}` → код сброса на почту |
 | POST | `/auth/reset-password` | `{email, code, password}` |
 
-Лимиты: вход 5 попыток / 15 минут на пару IP+email, регистрация 10 / час на IP и 5 / час на почту. Неподтверждённая регистрация удаляется через 24 часа. Токен сессии хранится в БД только в виде хеша.
+Лимиты: вход 5 попыток / 15 минут на пару IP+email, регистрация 10 / час на IP и 5 / час на почту, подтверждение почты 30 / 15 минут на IP, повторный код 3 / 10 минут на почту, запрос сброса пароля 10 / час на IP и 3 / 15 минут на почту, ввод кода сброса 20 / 15 минут на IP. Неподтверждённая регистрация удаляется через 24 часа. Токен сессии хранится в БД только в виде хеша.
 
 ## Аккаунт (`/me`)
 
@@ -146,9 +146,21 @@ API для игровых серверов вынесен отдельно: [INT
 | PUT / DELETE | `/forum/posts/{id}` 🔒 | Редактирование и удаление |
 | POST | `/forum/posts/{id}/react\|report` 🔒 | Реакция, жалоба |
 | POST / DELETE | `/forum/topics/{id}/subscribe` 🔒 | Подписка |
-| GET / PUT / DELETE | `/forum/drafts`, `/forum/drafts/{id}` 🔒 | Черновики |
-| POST / GET | `/forum/images`, `/forum/images/{id}` | Загрузка картинки (до 2 МБ) → `{url}` и её выдача |
-| POST / DELETE | `/forum/topics/{id}/pin\|close\|move`, `/forum/users/{nick}/warn\|block` | Модерация (права персонала) |
+| GET / PUT | `/forum/drafts` 🔒 | Список черновиков, сохранение черновика |
+| DELETE | `/forum/drafts/{id}` 🔒 | Удаление черновика |
+| POST | `/forum/images` 🔒 | Загрузка картинки (до 2 МБ) → `{url}` |
+| GET | `/forum/images/{id}` | Выдача картинки |
+
+Модерация 🔒 (право `forum.moderate`):
+
+| Метод | Путь | Описание |
+|---|---|---|
+| POST | `/forum/topics/{id}/pin\|close` | `{value: true\|false}` — закрепить / закрыть тему или отменить |
+| POST | `/forum/topics/{id}/move` | `{boardId}` — перенести в другой раздел |
+| DELETE | `/forum/topics/{id}` | Удалить тему |
+| POST | `/forum/users/{nick}/warn` | `{reason}` — предупреждение |
+| POST | `/forum/users/{nick}/block` | `{days, reason}` — блокировка на форуме; без `days` — бессрочно |
+| DELETE | `/forum/users/{nick}/block` | Снять блокировку |
 
 ## Уведомления
 
@@ -162,7 +174,7 @@ API для игровых серверов вынесен отдельно: [INT
 | GET | `/news?limit=` | Новости, обновления, события |
 | GET | `/leaderboards?category=&metric=&period=&query=&page=` | `metric`: `wins\|kills\|games\|playtime`; `period`: `all\|month\|week\|season` |
 | GET | `/leaderboards/guilds?category=&metric=&period=&page=` | Рейтинг гильдий |
-| GET | `/search?q=` | Поиск по сайту |
+| GET | `/search?q=` | Поиск по сайту (от 2 символов; в интерфейсе сайта сейчас не используется) |
 | GET | `/team` | Команда проекта |
 | GET | `/home/highlights` | `{topPlayers, topGuilds}` для главной |
 
@@ -184,17 +196,34 @@ API для игровых серверов вынесен отдельно: [INT
 
 ## Коды ошибок
 
-| Код | Когда |
-|---|---|
-| `unauthorized` (401) | Нет или недействительна сессия |
-| `not_found` | Нет такого игрока, темы, предмета |
-| `private` (403) | Раздел закрыт настройками приватности |
-| `rate_limited` | Слишком много запросов |
-| `bad_request`, `invalid_nickname`, `invalid_skin`, `invalid_image`, `bad_color`, `bad_password`, `bad_email`, `bad_social` | Неверные данные |
-| `too_large` | Файл больше лимита |
-| `insufficient_funds` (402) | Не хватает ORBIT |
-| `already_owned`, `not_owned`, `already_friends`, `already_sent`, `exists`, `nickname_taken`, `same_nickname`, `social_taken`, `duplicate_operation` | Конфликт состояния |
-| `cooldown`, `account_too_new`, `self_reaction`, `requests_closed` | Ограничения профиля и реакций |
-| `no_buyout`, `buyout_disabled` | Выкуп наказания недоступен |
-| `bad_signature`, `mismatch` | Платёжный вебхук |
-| `payments_not_configured` (503) | Платёжный провайдер не подключён |
+Один и тот же код может означать разное в разных методах, поэтому для игрока показывайте `message`.
+
+| Статус | Коды | Когда |
+|---|---|---|
+| 400 | `validation`, `bad_request`, `bad_email`, `bad_password`, `bad_color`, `bad_social`, `invalid_nickname`, `invalid_skin`, `invalid_image` | Неверные данные |
+| 400 | `invalid_code` | Неверный или просроченный код из письма |
+| 400 | `same_nickname`, `self`, `self_reaction` | Тот же ник; действие над самим собой |
+| 400 | `mismatch` | Платёжный вебхук: сумма или валюта не совпали с заказом |
+| 401 | `unauthorized` | Нет сессии или она недействительна |
+| 401 | `bad_credentials` | Вход: неверная почта или пароль |
+| 401 | `bad_signature` | Платёжный вебхук: неверная подпись |
+| 402 | `insufficient_funds` | Не хватает ORBIT |
+| 403 | `bad_credentials` | Смена пароля или почты: неверный текущий пароль |
+| 403 | `email_not_verified`, `account_disabled` | Вход: почта не подтверждена, аккаунт отключён |
+| 403 | `forbidden` | Нет прав |
+| 403 | `private` | Раздел закрыт настройками приватности |
+| 403 | `cooldown`, `account_too_new`, `requests_closed` | Пауза смены ника, слишком новый аккаунт для реакций, заявки в друзья закрыты |
+| 403 | `not_owned`, `not_for_sale`, `no_buyout`, `buyout_disabled` | Предмет не куплен, не продаётся; выкуп наказания недоступен |
+| 403 | `no_guild` | Вы не состоите в гильдии |
+| 403 | `forum_blocked`, `topic_closed` | Блокировка на форуме, тема закрыта |
+| 404 | `not_found`, `not_friends`, `no_request`, `no_invite` | Нет такого игрока, темы, предмета, дружбы, заявки или приглашения |
+| 405, 415 | `method_not_allowed`, `unsupported_media_type` | Неподходящий метод или тип данных |
+| 409 | `already_exists`, `exists`, `nickname_taken`, `social_taken` | Почта, ник, название, код или профиль соцсети уже заняты |
+| 409 | `already_owned`, `not_an_upgrade`, `already_friends`, `already_sent`, `already_in_guild`, `already_granted` | Уже есть или уже сделано; привилегия не выше текущей |
+| 409 | `guild_full`, `leader_cannot_leave`, `too_many`, `duplicate_operation` | Гильдия заполнена, лидер не может выйти, достигнут предел количества, операция уже выполнена |
+| 413 | `too_large` | Файл больше лимита запроса (3 МБ) |
+| 429 | `rate_limited`, `too_many_pending` | Слишком много запросов или неотвеченных заявок |
+| 500 | `internal` | Внутренняя ошибка сервера |
+| 503 | `payments_not_configured` | Платёжный провайдер не подключён |
+
+Коды внутреннего API (`bad_key`, `invalid_token`, `internal_disabled`) — в [INTERNAL_API](INTERNAL_API.md).
