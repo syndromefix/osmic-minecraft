@@ -117,14 +117,14 @@ flowchart LR
     subgraph Clients["Клиенты"]
         L["Лаунчер<br/>Tauri 2"]
         W["Сайт<br/>Next.js 15"]
-        M["Клиентский мод<br/>Fabric · план"]
+        M["Minecraft 1.21.1<br/>+ мод Fabric · план"]
     end
     subgraph Platform["Платформа OSMIC"]
         B["Backend<br/>Spring Boot 4.1"]
         PG[("PostgreSQL 16")]
         R[("Redis 7")]
     end
-    subgraph Game["Игровая сеть · Фаза B"]
+    subgraph Game["Игровая сеть · Фаза B · план"]
         V["Velocity"]
         C["OSMIC Core<br/>Paper 1.21.1"]
     end
@@ -132,10 +132,11 @@ flowchart LR
     L -- "REST" --> B
     B --- PG
     B --- R
-    L -- "Minecraft + токен" --> V
-    V -- "проверка токена" --> B
-    C -- "матчи, онлайн" --> B
-    V --> C
+    L -- "запуск + токен" --> M
+    M -. "вход с токеном" .-> V
+    V -. "проверка токена" .-> B
+    C -. "матчи, онлайн" .-> B
+    V -.-> C
 ```
 
 **Принципы:** один backend для всех клиентов · аккаунты независимы · внутренние ID наружу не отдаются · цена и баланс считаются только на сервере · изменения схемы БД — только новыми миграциями. Подробно: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
