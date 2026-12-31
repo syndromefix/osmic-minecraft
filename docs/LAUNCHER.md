@@ -87,6 +87,10 @@ VITE_API_BASE=https://osmic.example VITE_SITE_URL=https://osmic.example VITE_SER
 | Linux | `appimage/` | `.AppImage` — запуск без установки, поддерживает автообновление |
 | Linux | `deb/`, `rpm/` | пакеты для Debian/Ubuntu и Fedora/openSUSE (автообновление не поддерживают) |
 
+**Пакеты Linux для игроков собирайте на Ubuntu 22.04** (так делает GitHub Actions). Собранные на более новой системе требуют её версию glibc: пакеты с Fedora 44 не запустятся на Ubuntu 22.04 и Debian 12.
+
+**Звук в AppImage** работает, только если внутрь упакованы плагины GStreamer. Это включает `scripts/set-updater.mjs` при релизной сборке на Debian/Ubuntu (нужны `patchelf`, `gstreamer1.0-plugins-base`, `gstreamer1.0-plugins-good`). AppImage из обычного `npm run tauri build` — без звука; `.deb` и `.rpm` берут плагины из системы.
+
 Без ключей подписи сборка проходит, но `.sig`-файлов и автообновления не будет — для локальной проверки это нормально.
 
 ---
