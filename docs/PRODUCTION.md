@@ -106,11 +106,18 @@ cd /opt/osmic
 # загрузите новые файлы проекта (не затирая .env, infra/certs и backups)
 sed -i 's/YOUR_DOMAIN/osmic.example/g' infra/nginx.conf                  # новый шаблон снова без домена: подставьте свой, как в разделе 5
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# первое обновление с исправлением сброса пароля: здесь выполните разовую команду, см. ниже
 docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm --no-deps nginx nginx -t \
   && docker compose -f docker-compose.yml -f docker-compose.prod.yml restart nginx
 docker compose logs backend --tail 50
 ```
 Перезапуск nginx обязателен, если изменился `infra/nginx.conf`: ни `up -d --build`, ни `nginx -s reload` не подхватывают заменённый файл, и сервер продолжает работать по старым правилам. Если `nginx -t` сообщает об ошибке, перезапуска не будет: исправьте файл и повторите команду.
+
+> **Один раз: при первом обновлении на версию с исправлением сброса пароля (#18).** Сразу после `up -d --build`, когда старый backend уже заменён, отмените все выданные коды:
+> ```bash
+> docker compose exec postgres psql -U osmic -d osmic -c "UPDATE security_codes SET consumed_at=now() WHERE consumed_at IS NULL;"
+> ```
+> Коды, выданные старой версией, действуют ещё до 15 минут, и ими можно злоупотребить. Игроки, которые ждали код для сброса пароля или смены почты, просто запрашивают новый. При следующих обновлениях этот шаг не нужен.
 
 Миграции применяются сами. Откат: `./infra/restore.sh` последней копии и возврат прежних файлов проекта. Не редактируйте уже применённые файлы `V*.sql`, только добавляйте новые.
 
