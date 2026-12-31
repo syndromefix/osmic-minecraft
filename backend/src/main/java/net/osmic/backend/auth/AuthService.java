@@ -6,12 +6,14 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import net.osmic.backend.auth.Dtos.*;
 import net.osmic.backend.common.ApiException;
 import net.osmic.backend.common.RateLimiter;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -28,13 +30,14 @@ public class AuthService {
     private final JdbcTemplate jdbc;
     private final MailService mail;
     private final RateLimiter limiter;
+    private final PendingAccounts pending;
     private final String pepper;
     private final int sessionTtlDays;
     private final int codeTtlMinutes;
     private final int codeMaxAttempts;
     private final long initialOrbit;
 
-    public AuthService(JdbcTemplate jdbc, MailService mail, RateLimiter limiter,
+    public AuthService(JdbcTemplate jdbc, MailService mail, RateLimiter limiter, PendingAccounts pending,
                        @Value("${osmic.security.pepper}") String pepper,
                        @Value("${osmic.security.session-ttl-days}") int sessionTtlDays,
                        @Value("${osmic.security.code-ttl-minutes}") int codeTtlMinutes,
@@ -42,33 +45,81 @@ public class AuthService {
                        @Value("${osmic.economy.initial-orbit}") long initialOrbit) {
         if (pepper == null || pepper.length() < 32)
             throw new IllegalStateException("OSMIC_PEPPER должен быть не короче 32 символов");
-        this.jdbc = jdbc; this.mail = mail; this.limiter = limiter; this.pepper = pepper;
+        this.jdbc = jdbc; this.mail = mail; this.limiter = limiter; this.pending = pending; this.pepper = pepper;
         this.sessionTtlDays = sessionTtlDays; this.codeTtlMinutes = codeTtlMinutes;
         this.codeMaxAttempts = codeMaxAttempts; this.initialOrbit = initialOrbit;
     }
 
+    /**
+     * Пока почта не подтверждена, она никому не принадлежит: повторная регистрация заменяет ожидающую (пароль, никнейм, код).
+     * Кто из зарегистрировавшихся владеет почтой, решает {@link #verify}: нужны и код из письма, и пароль.
+     */
     @Transactional
     public void register(RegisterRequest r, String ip) {
         limiter.check("register:ip:" + ip, 10, Duration.ofHours(1));
+        String email = Emails.normalize(r.email());
+        if (email == null) throw new ApiException(HttpStatus.BAD_REQUEST, "bad_email",
+                "Некорректный адрес почты: до @ допустимы только латинские буквы, цифры и знаки");
+        // Каждая регистрация даёт новый код и новые попытки: без лимита на почту код можно было бы подбирать с разных IP.
+        limiter.check("register:email:" + email, 5, Duration.ofHours(1));
+        String hash = encoder.encode(r.password());
         UUID id;
         try {
-            id = jdbc.queryForObject(
-                    "INSERT INTO accounts (email, nickname, password_hash) VALUES (?,?,?) RETURNING id",
-                    UUID.class, r.email().trim(), r.nickname(), encoder.encode(r.password()));
-        } catch (DuplicateKeyException e) {
-            throw new ApiException(HttpStatus.CONFLICT, "already_exists", "Почта или никнейм уже заняты");
+            id = savePending(email, r.nickname(), hash);
+        } catch (DataIntegrityViolationException | ConcurrencyFailureException e) {
+            throw taken();   // никнейм занят или его одновременно занимает другой запрос; транзакция откатится
         }
-        issueCode(id, r.email().trim(), r.nickname());
+        issueCode(id, email, r.nickname());
         audit(id, "account.register", r.nickname(), ip);
+    }
+
+    private static ApiException taken() {
+        return new ApiException(HttpStatus.CONFLICT, "already_exists", "Почта или никнейм уже заняты");
+    }
+
+    /** Строка аккаунта: email — как хранится в базе. */
+    private record Row(UUID id, String email, String nickname, String hash, boolean verified, boolean active) {}
+
+    /**
+     * Блокирует аккаунт с этим нормализованным адресом. Старые строки могли сохраниться с доменом кириллицей, поэтому ищем
+     * оба написания. Совпадения lower() в PostgreSQL мало: адрес-двойник отсекается сравнением нормализованных значений.
+     */
+    private Row lockByEmail(String email) {
+        if (email == null) return null;
+        return jdbc.query("""
+                SELECT id, email, nickname, password_hash, email_verified_at IS NOT NULL, status='active' FROM accounts
+                WHERE lower(email) IN (?, lower(?)) ORDER BY email_verified_at NULLS LAST, id FOR UPDATE""",
+                (rs, i) -> new Row(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4),
+                        rs.getBoolean(5), rs.getBoolean(6)), email, Emails.display(email))
+                .stream().filter(a -> email.equals(Emails.normalize(a.email()))).findFirst().orElse(null);
+    }
+
+    private UUID savePending(String email, String nickname, String hash) {
+        // Второй проход нужен, если между SELECT и INSERT ту же почту зарегистрировал параллельный запрос.
+        for (int attempt = 0; attempt < 2; attempt++) {
+            Row row = lockByEmail(email);
+            if (row != null && (row.verified() || !row.active())) throw taken();
+            pending.releaseNickname(nickname);
+            // RETURNING пуст, если строки уже нет: просроченную регистрацию с этим же ником только что удалили выше.
+            List<UUID> saved = row == null ? List.of() : jdbc.query("""
+                    UPDATE accounts SET email=?, nickname=?, password_hash=?, created_at=now()
+                    WHERE id=? AND email_verified_at IS NULL RETURNING id""",
+                    (rs, i) -> rs.getObject(1, UUID.class), email, nickname, hash, row.id());
+            if (saved.isEmpty()) saved = jdbc.query(
+                    "INSERT INTO accounts (email, nickname, password_hash) VALUES (?,?,?) ON CONFLICT DO NOTHING RETURNING id",
+                    (rs, i) -> rs.getObject(1, UUID.class), email, nickname, hash);
+            if (!saved.isEmpty()) return saved.get(0);
+        }
+        throw taken();
     }
 
     @Transactional
     public void resend(String email, String ip) {
-        limiter.check("resend:" + email.toLowerCase(), 3, Duration.ofMinutes(10));
-        List<Object[]> rows = jdbc.query(
-                "SELECT id, nickname FROM accounts WHERE lower(email)=lower(?) AND email_verified_at IS NULL",
-                (rs, i) -> new Object[]{rs.getObject("id", UUID.class), rs.getString("nickname")}, email.trim());
-        if (!rows.isEmpty()) issueCode((UUID) rows.get(0)[0], email.trim(), (String) rows.get(0)[1]);
+        String normalized = Emails.normalize(email);
+        if (normalized == null) return;   // такого аккаунта нет; ответ, как всегда, одинаковый
+        limiter.check("resend:" + normalized, 3, Duration.ofMinutes(10));
+        Row row = lockByEmail(normalized);
+        if (row != null && !row.verified()) issueCode(row.id(), row.email(), row.nickname());   // адрес из базы, не из запроса
     }
 
     private void issueCode(UUID accountId, String email, String nickname) {
@@ -83,14 +134,19 @@ public class AuthService {
         return Hashing.hmacHex(pepper, accountId + ":" + code);
     }
 
+    /**
+     * Код доказывает доступ к почте, пароль — что регистрировался именно этот человек. Одного кода мало: на чужую почту
+     * мог зарегистрироваться посторонний, и владелец, введя свежий код, подтвердил бы чужой пароль.
+     */
     @Transactional(noRollbackFor = ApiException.class)
     public void verify(VerifyRequest r, String ip) {
         limiter.check("verify:ip:" + ip, 30, Duration.ofMinutes(15));
-        List<Object[]> acc = jdbc.query("SELECT id, email_verified_at FROM accounts WHERE lower(email)=lower(?)",
-                (rs, i) -> new Object[]{rs.getObject("id", UUID.class), rs.getTimestamp("email_verified_at")}, r.email().trim());
+        Row row = lockByEmail(Emails.normalize(r.email()));
+        // Считается всегда, чтобы время ответа не выдавало, что именно не подошло.
+        boolean passwordOk = encoder.matches(r.password(), row == null ? dummyHash : row.hash());
         ApiException bad = new ApiException(HttpStatus.BAD_REQUEST, "invalid_code", "Неверный или просроченный код");
-        if (acc.isEmpty() || acc.get(0)[1] != null) throw bad;
-        UUID accountId = (UUID) acc.get(0)[0];
+        if (row == null || row.verified()) throw bad;
+        UUID accountId = row.id();
 
         List<Object[]> rows = jdbc.query("""
                 SELECT id, code_hash, attempts FROM email_verification_codes
@@ -102,7 +158,8 @@ public class AuthService {
         int attempts = (Integer) rows.get(0)[2];
         if (attempts >= codeMaxAttempts) throw bad;
 
-        if (!Hashing.constantTimeEquals((String) rows.get(0)[1], codeHash(accountId, r.code()))) {
+        boolean codeOk = Hashing.constantTimeEquals((String) rows.get(0)[1], codeHash(accountId, r.code()));
+        if (!codeOk || !passwordOk) {
             jdbc.update("UPDATE email_verification_codes SET attempts=attempts+1 WHERE id=?", codeId);
             throw bad;
         }
@@ -121,11 +178,17 @@ public class AuthService {
     }
 
     public LoginResponse login(LoginRequest r, String ip, String userAgent) {
-        String key = "login:" + ip + ":" + r.email().toLowerCase();
-        limiter.check(key, 5, Duration.ofMinutes(15));
-        List<Object[]> rows = jdbc.query("SELECT id, password_hash, email_verified_at, status FROM accounts WHERE lower(email)=lower(?)",
+        // Старые аккаунты входят и по адресу в том виде, в каком он был сохранён, даже если сейчас такой не принимается.
+        String typed = r.email().trim(), normalized = Emails.normalize(typed);
+        List<Object[]> rows = jdbc.query("""
+                SELECT id, password_hash, email_verified_at, status, email FROM accounts
+                WHERE lower(email) IN (lower(?), ?) ORDER BY lower(email)=lower(?) DESC LIMIT 1""",
                 (rs, i) -> new Object[]{rs.getObject("id", UUID.class), rs.getString("password_hash"),
-                        rs.getTimestamp("email_verified_at"), rs.getString("status")}, r.email().trim());
+                        rs.getTimestamp("email_verified_at"), rs.getString("status"), rs.getString("email")},
+                typed, normalized == null ? typed : normalized, typed);
+        // Лимит — на найденный аккаунт: разные написания одного адреса не дают дополнительных попыток подбора.
+        String key = "login:" + ip + ":" + (rows.isEmpty() ? typed : (String) rows.get(0)[4]).toLowerCase(Locale.ROOT);
+        limiter.check(key, 5, Duration.ofMinutes(15));
         String hash = rows.isEmpty() ? dummyHash : (String) rows.get(0)[1];
         boolean ok = encoder.matches(r.password(), hash) && !rows.isEmpty();
         if (!ok) throw new ApiException(HttpStatus.UNAUTHORIZED, "bad_credentials", "Неверная почта или пароль");
@@ -170,7 +233,7 @@ public class AuthService {
                 (rs, i) -> {
                     int v = rs.getInt(14);
                     Integer skin = rs.wasNull() ? null : v;
-                    return new MeResponse(rs.getString(1), rs.getString(2),
+                    return new MeResponse(rs.getString(1), Emails.display(rs.getString(2)),
                             new RankDto(rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6),
                                     rs.getString(7), rs.getString(8), rs.getString(9)),
                             rs.getLong(10), rs.getTimestamp(11) != null, rs.getTimestamp(12).toInstant(),

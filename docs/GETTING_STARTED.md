@@ -38,7 +38,7 @@ curl -X POST http://localhost:8080/api/v1/auth/register -H "Content-Type: applic
   -d '{"email":"test@example.com","password":"StrongPass123","nickname":"Tester"}'
 # код — в MailHog
 curl -X POST http://localhost:8080/api/v1/auth/verify-email -H "Content-Type: application/json" \
-  -d '{"email":"test@example.com","code":"123456"}'
+  -d '{"email":"test@example.com","code":"123456","password":"StrongPass123"}'
 curl -X POST http://localhost:8080/api/v1/auth/login -H "Content-Type: application/json" \
   -d '{"email":"test@example.com","password":"StrongPass123"}'
 curl http://localhost:8080/api/v1/me -H "Authorization: Bearer ВАШ_ТОКЕН"

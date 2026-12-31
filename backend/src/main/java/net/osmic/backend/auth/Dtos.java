@@ -20,7 +20,8 @@ public final class Dtos {
 
     public record VerifyRequest(
             @NotBlank @Email String email,
-            @NotBlank @Pattern(regexp = "^\\d{6}$", message = "Код состоит из 6 цифр") String code) {}
+            @NotBlank @Pattern(regexp = "^\\d{6}$", message = "Код состоит из 6 цифр") String code,
+            @NotBlank @Size(max = 72) String password) {}
 
     public record ResendRequest(@NotBlank @Email String email) {}
 
