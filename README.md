@@ -10,7 +10,7 @@
 
 [![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)](backend)
 [![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.1-6DB33F?logo=springboot&logoColor=white)](backend)
-[![Next.js](https://img.shields.io/badge/Next.js-14-000000?logo=nextdotjs&logoColor=white)](website)
+[![Next.js](https://img.shields.io/badge/Next.js-15-000000?logo=nextdotjs&logoColor=white)](website)
 [![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)](launcher)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)](docs/DATABASE.md)
 [![Redis](https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white)](docs/ARCHITECTURE.md)
@@ -51,7 +51,7 @@
 | Компонент | Технологии | Что делает | Статус |
 |---|---|---|---|
 | [**backend**](backend) | Java 21, Spring Boot 4.1, PostgreSQL, Redis, Flyway | Единственный источник правды: аккаунты, экономика, профили, форум, статистика, внутренний API для игровых серверов | ✅ Готов |
-| [**website**](website) | Next.js 14, React 18, TypeScript, Tailwind | Сайт: регистрация, кабинет, профили, магазин, гильдии, форум, лидерборды, админ-панель, страница скачивания лаунчера | ✅ Готов |
+| [**website**](website) | Next.js 15, React 19, TypeScript, Tailwind | Сайт: регистрация, кабинет, профили, магазин, гильдии, форум, лидерборды, админ-панель, страница скачивания лаунчера | ✅ Готов |
 | [**launcher**](launcher) | Tauri 2 (Rust), React, TypeScript | Вход, друзья, профиль со скином и плащом в 3D, установка и запуск игры, автообновление | ⚠️ Работает в dev на Windows, релизные сборки не проверены |
 | [**proxy**](proxy) | Velocity | Вход игроков по токену из лаунчера | ⬜ Фаза B |
 | [**core**](core) | Paper 1.21.1 | Игровой плагин: ранги, наказания, статистика, онлайн | ⬜ Фаза B |
@@ -116,7 +116,7 @@
 flowchart LR
     subgraph Clients["Клиенты"]
         L["Лаунчер<br/>Tauri 2"]
-        W["Сайт<br/>Next.js 14"]
+        W["Сайт<br/>Next.js 15"]
         M["Клиентский мод<br/>Fabric · план"]
     end
     subgraph Platform["Платформа OSMIC"]

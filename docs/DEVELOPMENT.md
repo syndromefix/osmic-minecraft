@@ -31,7 +31,7 @@ cd backend
 
 ## Сайт
 
-Next.js 14 (App Router), React 18, TypeScript, Tailwind, skinview3d. Запросы идут на `/api`, Next проксирует их на backend (`BACKEND_URL`).
+Next.js 15 (App Router), React 19, TypeScript, Tailwind, skinview3d. Запросы идут на `/api`, Next проксирует их на backend (`BACKEND_URL`).
 ```bash
 cd website && npm install
 BACKEND_URL=http://localhost:8080 npm run dev                  # Linux
